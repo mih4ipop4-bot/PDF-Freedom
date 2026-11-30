@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
 
 private data class RenderedPage(val bitmap: Bitmap, val pageCount: Int)
 private data class PdfSearchResult(val pageIndex: Int, val snippet: String)
+private data class DrawingStroke(val points: List<Offset>, val colorArgb: Int, val widthDp: Float)
 
 private fun searchPdfText(
     context: android.content.Context,
@@ -170,14 +171,38 @@ private fun ocrSearchPdfText(
     }
 }
 
-private fun encodeStrokes(strokes: List<List<Offset>>): String =
+private fun encodeStrokes(strokes: List<DrawingStroke>): String = "v2#" +
     strokes.joinToString("|") { stroke ->
-        stroke.joinToString(";") { point -> "${point.x},${point.y}" }
+        "${stroke.colorArgb},${stroke.widthDp}:" +
+            stroke.points.joinToString(";") { point -> "${point.x},${point.y}" }
     }
 
-private fun decodeStrokes(encoded: String): List<List<Offset>> =
-    encoded.split("|").mapNotNull { stroke ->
-        val points = stroke.split(";").mapNotNull { pair ->
+private fun decodeStrokes(encoded: String): List<DrawingStroke> {
+    if (encoded.isBlank()) return emptyList()
+    if (!encoded.startsWith("v2#")) {
+        // Migrate drawings saved by earlier versions (red, 3dp).
+        return encoded.split("|").mapNotNull { stroke ->
+            val points = stroke.split(";").mapNotNull { pair ->
+                val values = pair.split(",")
+                if (values.size != 2) null else {
+                    val x = values[0].toFloatOrNull()
+                    val y = values[1].toFloatOrNull()
+                    if (x == null || y == null) null else Offset(x, y)
+                }
+            }
+            points.takeIf { it.isNotEmpty() }?.let {
+                DrawingStroke(it, 0xFFE53935.toInt(), 3f)
+            }
+        }
+    }
+    return encoded.removePrefix("v2#").split("|").mapNotNull { item ->
+        val separator = item.indexOf(':')
+        if (separator <= 0) return@mapNotNull null
+        val style = item.substring(0, separator).split(",")
+        if (style.size != 2) return@mapNotNull null
+        val color = style[0].toIntOrNull() ?: return@mapNotNull null
+        val width = style[1].toFloatOrNull()?.coerceIn(1f, 16f) ?: return@mapNotNull null
+        val points = item.substring(separator + 1).split(";").mapNotNull { pair ->
             val values = pair.split(",")
             if (values.size != 2) null else {
                 val x = values[0].toFloatOrNull()
@@ -185,21 +210,27 @@ private fun decodeStrokes(encoded: String): List<List<Offset>> =
                 if (x == null || y == null) null else Offset(x, y)
             }
         }
-        points.takeIf { it.isNotEmpty() }
+        points.takeIf { it.isNotEmpty() }?.let { DrawingStroke(it, color, width) }
     }
+}
 
 @Composable
 private fun PdfDrawingOverlay(
-    strokes: List<List<Offset>>,
+    strokes: List<DrawingStroke>,
     enabled: Boolean,
-    onStrokesChanged: (List<List<Offset>>) -> Unit
+    selectedColorArgb: Int,
+    selectedWidthDp: Float,
+    onStrokesChanged: (List<DrawingStroke>) -> Unit
 ) {
-    Canvas(Modifier.fillMaxSize().pointerInput(enabled) {
+    Canvas(Modifier.fillMaxSize().pointerInput(enabled, selectedColorArgb, selectedWidthDp) {
         var workingStrokes = strokes
         if (enabled) {
             detectDragGestures(
                 onDragStart = { start ->
-                    workingStrokes = workingStrokes + listOf(listOf(Offset(start.x / size.width, start.y / size.height)))
+                    val firstPoint = Offset(start.x / size.width, start.y / size.height)
+                    workingStrokes = workingStrokes + DrawingStroke(
+                        listOf(firstPoint), selectedColorArgb, selectedWidthDp
+                    )
                     onStrokesChanged(workingStrokes)
                 },
                 onDrag = { change, _ ->
@@ -207,7 +238,8 @@ private fun PdfDrawingOverlay(
                     val point = Offset(change.position.x / size.width, change.position.y / size.height)
                     val updated = workingStrokes.toMutableList()
                     if (updated.isNotEmpty()) {
-                        updated[updated.lastIndex] = updated.last() + point
+                        val last = updated.last()
+                        updated[updated.lastIndex] = last.copy(points = last.points + point)
                         workingStrokes = updated
                         onStrokesChanged(updated)
                     }
@@ -215,14 +247,17 @@ private fun PdfDrawingOverlay(
             )
         }
     }) {
-        strokes.forEach { points ->
+        strokes.forEach { stroke ->
+            val points = stroke.points
+            val color = Color(stroke.colorArgb)
+            val strokeWidthPx = stroke.widthDp.dp.toPx()
             if (points.size == 1) {
-                drawCircle(Color(0xFFE53935), 3.dp.toPx(), Offset(points[0].x * size.width, points[0].y * size.height))
+                drawCircle(color, strokeWidthPx / 2f, Offset(points[0].x * size.width, points[0].y * size.height))
             } else if (points.size > 1) {
                 val path = Path()
                 path.moveTo(points.first().x * size.width, points.first().y * size.height)
                 points.drop(1).forEach { path.lineTo(it.x * size.width, it.y * size.height) }
-                drawPath(path, Color(0xFFE53935), style = Stroke(width = 3.dp.toPx()))
+                drawPath(path, color, style = Stroke(width = strokeWidthPx))
             }
         }
     }
@@ -309,7 +344,9 @@ private fun PdfFreedomApp() {
     var searching by remember { mutableStateOf(false) }
     var pageNote by remember { mutableStateOf("") }
     var drawingEnabled by remember { mutableStateOf(false) }
-    var pageStrokes by remember { mutableStateOf<List<List<Offset>>>(emptyList()) }
+    var pageStrokes by remember { mutableStateOf<List<DrawingStroke>>(emptyList()) }
+    var drawingColor by remember { mutableIntStateOf(0xFFE53935.toInt()) }
+    var drawingWidth by remember { mutableFloatStateOf(3f) }
     var bookView by remember { mutableStateOf(false) }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
@@ -537,6 +574,8 @@ private fun PdfFreedomApp() {
                                 PdfDrawingOverlay(
                                     strokes = pageStrokes,
                                     enabled = drawingEnabled,
+                                    selectedColorArgb = drawingColor,
+                                    selectedWidthDp = drawingWidth,
                                     onStrokesChanged = { updated ->
                                         pageStrokes = updated
                                         selectedUri?.let { uri ->
@@ -751,10 +790,38 @@ private fun PdfFreedomApp() {
                             enabled = pageStrokes.isNotEmpty()
                         ) { Text(if (english) "Clear all" else "Șterge tot") }
                     }
+                    Text(if (english) "Pen color" else "Culoare creion", fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            0xFFE53935.toInt() to "Red",
+                            0xFF1565C0.toInt() to "Blue",
+                            0xFF2E7D32.toInt() to "Green",
+                            0xFF212121.toInt() to "Black"
+                        ).forEach { (argb, label) ->
+                            OutlinedButton(
+                                onClick = { drawingColor = argb },
+                                enabled = drawingColor != argb
+                            ) { Text(if (english) label else when (label) {
+                                "Red" -> "Roșu"
+                                "Blue" -> "Albastru"
+                                "Green" -> "Verde"
+                                else -> "Negru"
+                            }) }
+                        }
+                    }
+                    Text(if (english) "Pen thickness" else "Grosime creion", fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(2f, 4f, 7f).forEach { width ->
+                            OutlinedButton(
+                                onClick = { drawingWidth = width },
+                                enabled = drawingWidth != width
+                            ) { Text("${width.toInt()} dp") }
+                        }
+                    }
                     if (drawingEnabled) {
                         Text(
-                            if (english) "Draw with your finger or stylus on the page."
-                            else "Desenează cu degetul sau stylus-ul direct pe pagină.",
+                            if (english) "Draw with your finger or stylus. New strokes use the selected color and thickness."
+                            else "Desenează cu degetul sau stylus-ul. Liniile noi folosesc culoarea și grosimea selectate.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )
