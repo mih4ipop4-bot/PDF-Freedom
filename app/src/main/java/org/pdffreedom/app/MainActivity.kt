@@ -8,6 +8,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.rotateIn
+import androidx.compose.animation.rotateOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
@@ -39,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -93,6 +100,8 @@ private fun PdfFreedomApp() {
     var zoom by remember { mutableFloatStateOf(1f) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var bookView by remember { mutableStateOf(false) }
+    val bookmarks = remember { mutableStateListOf<Int>() }
 
     fun loadPage(uri: Uri, pageIndex: Int) {
         loading = true
@@ -114,8 +123,17 @@ private fun PdfFreedomApp() {
         }
     }
 
+    fun jumpToBookmark(forward: Boolean) {
+        val target = if (forward) bookmarks.sorted().firstOrNull { it > currentPage }
+        else bookmarks.sortedDescending().firstOrNull { it < currentPage }
+        if (target != null) selectedUri?.let { loadPage(it, target) }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) loadPage(uri, 0)
+        if (uri != null) {
+            bookmarks.clear()
+            loadPage(uri, 0)
+        }
     }
 
     val zoomState = rememberTransformableState { zoomChange, _, _ ->
@@ -140,7 +158,7 @@ private fun PdfFreedomApp() {
         }) { padding ->
             Column(
                 Modifier.fillMaxSize().padding(padding).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
                     if (english) "Your documents, your freedom." else "Documentele tale, libertatea ta.",
@@ -160,28 +178,68 @@ private fun PdfFreedomApp() {
                     Text(if (english) "Open PDF" else "Deschide PDF")
                 }
 
-                errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (loading) {
-                    Text(if (english) "Loading page…" else "Se încarcă pagina…")
+                if (preview != null) {
+                    Text(if (english) "View mode" else "Mod de vizualizare", fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (bookView) {
+                            OutlinedButton(onClick = { bookView = false }, modifier = Modifier.weight(1f)) {
+                                Text(if (english) "Standard" else "Clasic")
+                            }
+                            Button(onClick = { bookView = true }, modifier = Modifier.weight(1f)) {
+                                Text(if (english) "Book" else "Carte")
+                            }
+                        } else {
+                            Button(onClick = { bookView = false }, modifier = Modifier.weight(1f)) {
+                                Text(if (english) "Standard" else "Clasic")
+                            }
+                            OutlinedButton(onClick = { bookView = true }, modifier = Modifier.weight(1f)) {
+                                Text(if (english) "Book" else "Carte")
+                            }
+                        }
+                    }
                 }
+
+                errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (loading) Text(if (english) "Loading page…" else "Se încarcă pagina…")
 
                 preview?.let { bitmap ->
                     Card(Modifier.fillMaxWidth().weight(1f, fill = true)) {
                         Box(
-                            Modifier.fillMaxSize().clipToBounds()
-                                .transformable(state = zoomState),
+                            Modifier.fillMaxSize().clipToBounds().transformable(state = zoomState),
                             contentAlignment = Alignment.Center
                         ) {
-                            Image(
-                                bitmap.asImageBitmap(),
-                                contentDescription = if (english) "PDF page ${currentPage + 1}" else "Pagina PDF ${currentPage + 1}",
-                                modifier = Modifier.fillMaxSize().graphicsLayer {
-                                    scaleX = zoom
-                                    scaleY = zoom
+                            if (bookView) {
+                                AnimatedContent(
+                                    targetState = bitmap,
+                                    transitionSpec = {
+                                        (rotateIn(initialAngle = 82f) + fadeIn()) togetherWith
+                                            (rotateOut(targetAngle = -82f) + fadeOut())
+                                    },
+                                    label = "book-page-turn"
+                                ) { pageBitmap ->
+                                    Image(
+                                        pageBitmap.asImageBitmap(),
+                                        contentDescription = if (english) "PDF book page" else "Pagină din cartea PDF",
+                                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                                            scaleX = zoom
+                                            scaleY = zoom
+                                            cameraDistance = 24 * density
+                                        }
+                                    )
                                 }
-                            )
+                            } else {
+                                Image(
+                                    bitmap.asImageBitmap(),
+                                    contentDescription = if (english) "PDF page ${currentPage + 1}" else "Pagina PDF ${currentPage + 1}",
+                                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                                        scaleX = zoom
+                                        scaleY = zoom
+                                    }
+                                )
+                            }
                         }
                     }
+
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -201,6 +259,38 @@ private fun PdfFreedomApp() {
                             enabled = currentPage < pageCount - 1 && !loading
                         ) { Text(if (english) "Next" else "Înainte") }
                     }
+
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val isBookmarked = currentPage in bookmarks
+                        OutlinedButton(
+                            onClick = {
+                                if (isBookmarked) bookmarks.remove(currentPage)
+                                else bookmarks.add(currentPage)
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                if (isBookmarked) {
+                                    if (english) "★ Bookmarked" else "★ Salvată"
+                                } else {
+                                    if (english) "☆ Bookmark page" else "☆ Salvează pagina"
+                                }
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { jumpToBookmark(false) },
+                            enabled = bookmarks.any { it < currentPage } && !loading
+                        ) { Text(if (english) "Prev mark" else "Semn −") }
+                        OutlinedButton(
+                            onClick = { jumpToBookmark(true) },
+                            enabled = bookmarks.any { it > currentPage } && !loading
+                        ) { Text(if (english) "Next mark" else "Semn +") }
+                    }
+
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
@@ -211,6 +301,11 @@ private fun PdfFreedomApp() {
                         }
                         Spacer(Modifier.width(12.dp))
                         Text("${(zoom * 100).toInt()}%")
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            if (english) "${bookmarks.size} bookmarks" else "${bookmarks.size} semne",
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 } ?: run {
                     Card(Modifier.fillMaxWidth()) {
@@ -225,8 +320,8 @@ private fun PdfFreedomApp() {
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                if (english) "Multi-page navigation and pinch-to-zoom are now included."
-                                else "Navigarea multipagină și zoom-ul cu două degete sunt disponibile."
+                                if (english) "Choose Standard or Book mode, then bookmark pages as you read."
+                                else "Alege modul Clasic sau Carte și salvează paginile importante cu semne de carte."
                             )
                         }
                     }
