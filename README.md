@@ -6,7 +6,7 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 
 ## Current status
 
-**Early development — not production-ready.** The app currently includes PDF picking, page rendering, previous/next page navigation, pinch-to-zoom, a book-style page transition, persistent page bookmarks, last-reading-position restoration, a scrollable page-thumbnail strip, text search, an on-device OCR fallback for scanned pages, persistent per-page reading notes, and freehand drawing overlays saved per page with single-stroke undo, clear-all, four pen colors, and three thickness settings. The project has not yet been verified with a successful Android build or device test. Editing, annotations, signatures, page operations, security features, and automated tests remain planned.
+**Early development — not production-ready.** The app currently includes PDF picking, page rendering, previous/next page navigation, pinch-to-zoom, a book-style page transition, persistent page bookmarks, last-reading-position restoration, a scrollable page-thumbnail strip, text search, an on-device OCR fallback for scanned pages, persistent per-page reading notes, and freehand drawing overlays saved per page with single-stroke undo, clear-all, four pen colors, three thickness settings, and export of drawings plus page notes into a separate annotated PDF copy. The project has not yet been verified with a successful Android build or device test. Editing, annotations, signatures, page operations, security features, and automated tests remain planned.
 
 ## Implemented
 
@@ -27,9 +27,10 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 ## Planned features
 
 - Improve OCR language selection and progress reporting
+- Add automated export tests for vector drawings and page-note annotations
 - Add automated tests for PDF rendering, search, and bookmarks
 - More realistic page-curl animation with a curved paper edge
-- Text highlighting and exporting notes/drawings as real PDF annotations
+- Text highlighting and richer PDF annotation editing (drawings export as vector strokes; page notes export as PDF text annotations)
 - Editing workflows: add text and images, rearrange and remove pages
 - Tools: merge, split, rotate, compress, export
 - Signatures and password-protected document support
