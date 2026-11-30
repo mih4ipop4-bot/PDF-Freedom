@@ -1,0 +1,57 @@
+package org.pdffreedom.app
+
+import androidx.compose.ui.geometry.Offset
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AnnotationCodecTest {
+    @Test
+    fun drawingStrokesRoundTripWithStyleAndPoints() {
+        val original = listOf(
+            DrawingStroke(
+                points = listOf(Offset(0.1f, 0.2f), Offset(0.7f, 0.8f)),
+                colorArgb = 0xFF1565C0.toInt(),
+                widthDp = 4f
+            )
+        )
+
+        val decoded = decodeStrokes(encodeStrokes(original))
+
+        assertEquals(original, decoded)
+    }
+
+    @Test
+    fun legacyDrawingFormatMigratesToDefaultRedPen() {
+        val decoded = decodeStrokes("0.1,0.2;0.3,0.4")
+
+        assertEquals(1, decoded.size)
+        assertEquals(0xFFE53935.toInt(), decoded.single().colorArgb)
+        assertEquals(3f, decoded.single().widthDp)
+        assertEquals(listOf(Offset(0.1f, 0.2f), Offset(0.3f, 0.4f)), decoded.single().points)
+    }
+
+    @Test
+    fun drawingDecoderClampsOutOfRangeCoordinatesAndDropsInvalidPoints() {
+        val decoded = decodeStrokes("v2#-16777216,4.0:1.5,-0.2;NaN,0.5;0.4,0.6")
+
+        assertEquals(1, decoded.size)
+        assertEquals(listOf(Offset(1f, 0f), Offset(0.4f, 0.6f)), decoded.single().points)
+    }
+
+    @Test
+    fun highlightsRoundTripAndClampCoordinates() {
+        val original = listOf(PageHighlight(0.1f, 0.2f, 0.8f, 0.9f))
+
+        assertEquals(original, decodeHighlights(encodeHighlights(original)))
+        assertEquals(
+            listOf(PageHighlight(0f, 0.2f, 1f, 0.9f)),
+            decodeHighlights("-0.4,0.2,1.4,0.9")
+        )
+    }
+
+    @Test
+    fun malformedHighlightsAreIgnored() {
+        assertTrue(decodeHighlights("bad,0.2,0.3,0.4|0.1,NaN,0.5,0.6").isEmpty())
+    }
+}
