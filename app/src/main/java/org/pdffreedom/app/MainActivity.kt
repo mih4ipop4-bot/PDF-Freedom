@@ -84,6 +84,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun documentStorageKey(uri: Uri): String {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(uri.toString().toByteArray(Charsets.UTF_8))
+    return digest.joinToString("") { byte -> "%02x".format(byte) }
+}
+
 private data class RenderedPage(val bitmap: Bitmap, val pageCount: Int)
 private data class PdfSearchResult(val pageIndex: Int, val snippet: String)
 internal data class DrawingStroke(val points: List<Offset>, val colorArgb: Int, val widthDp: Float)
@@ -532,7 +538,7 @@ private fun PdfFreedomApp() {
     val bookmarks = remember { mutableStateListOf<Int>() }
     val preferences = remember { context.getSharedPreferences("pdf_freedom_reader", android.content.Context.MODE_PRIVATE) }
 
-    fun bookmarkKey(uri: Uri): String = "bookmarks_" + uri.toString().hashCode()
+    fun bookmarkKey(uri: Uri): String = "bookmarks_" + documentStorageKey(uri)
 
     fun restoreBookmarks(uri: Uri) {
         bookmarks.clear()
@@ -586,7 +592,7 @@ private fun PdfFreedomApp() {
         val sourceUri = selectedUri
         if (destinationUri != null && sourceUri != null) {
             preferences.edit().putString(
-                "note_${sourceUri.toString().hashCode()}_${currentPage}", pageNote.trim()
+                "note_${documentStorageKey(sourceUri)}_${currentPage}", pageNote.trim()
             ).apply()
             exportStatus = if (english) "Preparing annotated copy…" else "Se pregătește copia adnotată…"
             scope.launch {
