@@ -86,8 +86,8 @@ class MainActivity : ComponentActivity() {
 
 private data class RenderedPage(val bitmap: Bitmap, val pageCount: Int)
 private data class PdfSearchResult(val pageIndex: Int, val snippet: String)
-private data class DrawingStroke(val points: List<Offset>, val colorArgb: Int, val widthDp: Float)
-private data class PageHighlight(val left: Float, val top: Float, val right: Float, val bottom: Float)
+internal data class DrawingStroke(val points: List<Offset>, val colorArgb: Int, val widthDp: Float)
+internal data class PageHighlight(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
 private fun searchPdfText(
     context: android.content.Context,
@@ -172,13 +172,13 @@ private fun ocrSearchPdfText(
     }
 }
 
-private fun encodeStrokes(strokes: List<DrawingStroke>): String = "v2#" +
+internal fun encodeStrokes(strokes: List<DrawingStroke>): String = "v2#" +
     strokes.joinToString("|") { stroke ->
         "${stroke.colorArgb},${stroke.widthDp}:" +
             stroke.points.joinToString(";") { point -> "${point.x},${point.y}" }
     }
 
-private fun decodeStrokes(encoded: String): List<DrawingStroke> {
+internal fun decodeStrokes(encoded: String): List<DrawingStroke> {
     if (encoded.isBlank()) return emptyList()
     if (!encoded.startsWith("v2#")) {
         // Migrate drawings saved by earlier versions (red, 3dp).
@@ -188,7 +188,8 @@ private fun decodeStrokes(encoded: String): List<DrawingStroke> {
                 if (values.size != 2) null else {
                     val x = values[0].toFloatOrNull()
                     val y = values[1].toFloatOrNull()
-                    if (x == null || y == null) null else Offset(x, y)
+                    if (x == null || y == null || !x.isFinite() || !y.isFinite()) null
+                    else Offset(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
                 }
             }
             points.takeIf { it.isNotEmpty() }?.let {
@@ -208,7 +209,8 @@ private fun decodeStrokes(encoded: String): List<DrawingStroke> {
             if (values.size != 2) null else {
                 val x = values[0].toFloatOrNull()
                 val y = values[1].toFloatOrNull()
-                if (x == null || y == null) null else Offset(x, y)
+                if (x == null || y == null || !x.isFinite() || !y.isFinite()) null
+                else Offset(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
             }
         }
         points.takeIf { it.isNotEmpty() }?.let { DrawingStroke(it, color, width) }
@@ -264,15 +266,15 @@ private fun PdfDrawingOverlay(
     }
 }
 
-private fun encodeHighlights(items: List<PageHighlight>): String = items.joinToString("|") {
+internal fun encodeHighlights(items: List<PageHighlight>): String = items.joinToString("|") {
     "${it.left},${it.top},${it.right},${it.bottom}"
 }
 
-private fun decodeHighlights(encoded: String): List<PageHighlight> = encoded.split("|").mapNotNull { item ->
-    val values = item.split(",").mapNotNull { it.toFloatOrNull() }
-    if (values.size != 4) null else PageHighlight(
-        values[0].coerceIn(0f, 1f), values[1].coerceIn(0f, 1f),
-        values[2].coerceIn(0f, 1f), values[3].coerceIn(0f, 1f)
+internal fun decodeHighlights(encoded: String): List<PageHighlight> = encoded.split("|").mapNotNull { item ->
+    val values = item.split(",").map { it.toFloatOrNull() }
+    if (values.size != 4 || values.any { it == null || !it.isFinite() }) null else PageHighlight(
+        values[0]!!.coerceIn(0f, 1f), values[1]!!.coerceIn(0f, 1f),
+        values[2]!!.coerceIn(0f, 1f), values[3]!!.coerceIn(0f, 1f)
     )
 }
 
