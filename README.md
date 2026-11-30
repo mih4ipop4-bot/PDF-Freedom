@@ -17,7 +17,8 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 - Standard and Book reading modes
 - Animated directional page-turn transition in Book mode
 - Swipe left/right to turn pages in Book mode (when zoom is at 100%)
-- Add/remove page bookmarks and jump between bookmarked pages (persisted per PDF across app restarts)\n- Restore the last opened PDF and reading page when its persisted document permission is still available
+- Add/remove page bookmarks and jump between bookmarked pages (persisted per PDF across app restarts)
+- Restore the last opened PDF and reading page when its persisted document permission is still available
 - On-device OCR fallback for scanned PDF pages when embedded-text search finds no matches
 - Write and save a private reading note for each PDF page; notes persist locally across app restarts
 - Draw freehand with a finger or stylus over a page; strokes are stored locally per PDF and page, with undo for the latest stroke and clear-all
