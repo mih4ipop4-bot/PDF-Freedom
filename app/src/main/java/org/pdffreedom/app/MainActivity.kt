@@ -263,6 +263,74 @@ private fun PdfDrawingOverlay(
     }
 }
 
+private fun exportAnnotatedPdf(
+    context: android.content.Context,
+    sourceUri: Uri,
+    destinationUri: Uri,
+    notes: Map<Int, String>,
+    drawings: Map<Int, List<DrawingStroke>>
+) {
+    com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+    val input = context.contentResolver.openInputStream(sourceUri)
+        ?: throw IllegalStateException("Unable to open source PDF")
+    val document = input.use { com.tom_roush.pdfbox.pdmodel.PDDocument.load(it) }
+    try {
+        for (pageIndex in 0 until document.numberOfPages) {
+            val page = document.getPage(pageIndex)
+            val box = page.mediaBox
+            val strokes = drawings[pageIndex].orEmpty()
+            if (strokes.isNotEmpty()) {
+                com.tom_roush.pdfbox.pdmodel.PDPageContentStream(
+                    document,
+                    page,
+                    com.tom_roush.pdfbox.pdmodel.PDPageContentStream.AppendMode.APPEND,
+                    true,
+                    true
+                ).use { stream ->
+                    strokes.forEach { stroke ->
+                        val argb = stroke.colorArgb
+                        val red = (argb shr 16) and 0xFF
+                        val green = (argb shr 8) and 0xFF
+                        val blue = argb and 0xFF
+                        stream.setStrokingColor(red, green, blue)
+                        stream.setLineWidth(stroke.widthDp.coerceIn(1f, 16f))
+                        val points = stroke.points
+                        if (points.size == 1) {
+                            val point = points.first()
+                            val x = point.x * box.width
+                            val y = (1f - point.y) * box.height
+                            stream.moveTo(x, y)
+                            stream.lineTo(x + 0.1f, y + 0.1f)
+                        } else if (points.size > 1) {
+                            val first = points.first()
+                            stream.moveTo(first.x * box.width, (1f - first.y) * box.height)
+                            points.drop(1).forEach { point ->
+                                stream.lineTo(point.x * box.width, (1f - point.y) * box.height)
+                            }
+                        }
+                        stream.stroke()
+                    }
+                }
+            }
+            val note = notes[pageIndex]?.trim().orEmpty()
+            if (note.isNotEmpty()) {
+                val annotation = com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText()
+                annotation.contents = note
+                annotation.rectangle = com.tom_roush.pdfbox.pdmodel.common.PDRectangle(
+                    24f, 24f, 24f, 24f
+                )
+                annotation.isOpen = false
+                page.annotations.add(annotation)
+            }
+        }
+        val output = context.contentResolver.openOutputStream(destinationUri, "w")
+            ?: throw IllegalStateException("Unable to create destination PDF")
+        output.use { document.save(it) }
+    } finally {
+        document.close()
+    }
+}
+
 private fun renderPdfPage(context: android.content.Context, uri: Uri, pageIndex: Int): RenderedPage {
     val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
         ?: throw IllegalStateException("Unable to open PDF")
@@ -347,6 +415,7 @@ private fun PdfFreedomApp() {
     var pageStrokes by remember { mutableStateOf<List<DrawingStroke>>(emptyList()) }
     var drawingColor by remember { mutableIntStateOf(0xFFE53935.toInt()) }
     var drawingWidth by remember { mutableFloatStateOf(3f) }
+    var exportStatus by remember { mutableStateOf<String?>(null) }
     var bookView by remember { mutableStateOf(false) }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
@@ -398,6 +467,41 @@ private fun PdfFreedomApp() {
         val target = if (forward) bookmarks.sorted().firstOrNull { it > currentPage }
         else bookmarks.sortedDescending().firstOrNull { it < currentPage }
         if (target != null) selectedUri?.let { loadPage(it, target) }
+    }
+
+    val exportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { destinationUri: Uri? ->
+        val sourceUri = selectedUri
+        if (destinationUri != null && sourceUri != null) {
+            preferences.edit().putString(
+                "note_${sourceUri.toString().hashCode()}_${currentPage}", pageNote.trim()
+            ).apply()
+            exportStatus = if (english) "Preparing annotated copy…" else "Se pregătește copia adnotată…"
+            scope.launch {
+                val notes = (0 until pageCount).mapNotNull { index ->
+                    val note = if (index == currentPage) pageNote.trim() else preferences.getString(
+                        "note_${sourceUri.toString().hashCode()}_${index}", ""
+                    ).orEmpty()
+                    if (note.isNotBlank()) index to note else null
+                }.toMap()
+                val drawings = (0 until pageCount).mapNotNull { index ->
+                    val encoded = preferences.getString(
+                        "draw_${sourceUri.toString().hashCode()}_${index}", ""
+                    ).orEmpty()
+                    val strokes = if (index == currentPage) pageStrokes else decodeStrokes(encoded)
+                    if (strokes.isNotEmpty()) index to strokes else null
+                }.toMap()
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { exportAnnotatedPdf(context, sourceUri, destinationUri, notes, drawings) }
+                }
+                exportStatus = if (result.isSuccess) {
+                    if (english) "Annotated PDF copy saved." else "Copia PDF cu adnotări salvată."
+                } else {
+                    if (english) "Export failed. Check the destination and try again." else "Exportul a eșuat. Verifică destinația și încearcă din nou."
+                }
+            }
+        }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -851,6 +955,20 @@ private fun PdfFreedomApp() {
                         enabled = selectedUri != null && !loading
                     ) {
                         Text(if (english) "Save page note" else "Salvează notița")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val uri = selectedUri ?: return@OutlinedButton
+                            val fileName = "${uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "document"}_annotated.pdf"
+                            exportPicker.launch(fileName)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = selectedUri != null && !loading && !searching
+                    ) {
+                        Text(if (english) "Export annotated PDF copy" else "Exportă o copie PDF adnotată")
+                    }
+                    exportStatus?.let { status ->
+                        Text(status, style = MaterialTheme.typography.bodySmall)
                     }
 
                     Row(
