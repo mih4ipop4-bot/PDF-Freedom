@@ -27,7 +27,7 @@ class AnnotationCodecTest {
 
         assertEquals(1, decoded.size)
         assertEquals(0xFFE53935.toInt(), decoded.single().colorArgb)
-        assertEquals(3f, decoded.single().widthDp)
+        assertEquals(3f, decoded.single().widthDp, 0f)
         assertEquals(listOf(Offset(0.1f, 0.2f), Offset(0.3f, 0.4f)), decoded.single().points)
     }
 
@@ -37,6 +37,11 @@ class AnnotationCodecTest {
 
         assertEquals(1, decoded.size)
         assertEquals(listOf(Offset(1f, 0f), Offset(0.4f, 0.6f)), decoded.single().points)
+    }
+
+    @Test
+    fun drawingDecoderDropsNonFinitePenWidths() {
+        assertTrue(decodeStrokes("v2#-16777216,NaN:0.1,0.2").isEmpty())
     }
 
     @Test
