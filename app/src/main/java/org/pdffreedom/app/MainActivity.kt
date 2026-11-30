@@ -709,6 +709,13 @@ private fun PdfFreedomApp() {
                     Text("PDF Freedom", fontWeight = FontWeight.Bold)
                 }
             }, actions = {
+                if (preview != null) {
+                    OutlinedButton(
+                        onClick = { fullScreenReader = true },
+                        modifier = Modifier.padding(end = 6.dp),
+                        shape = RoundedCornerShape(24.dp)
+                    ) { Text("⛶") }
+                }
                 OutlinedButton(onClick = { english = !english }, modifier = Modifier.padding(end = 8.dp)) {
                     androidx.compose.material3.Icon(Icons.Default.Language, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
