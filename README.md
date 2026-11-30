@@ -6,23 +6,31 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 
 ## Current status
 
-**Early development — not production-ready.** The first milestone establishes the Android app foundation and PDF viewing. Editing, annotations, signatures, page operations, security features, and automated tests are planned.
+**Early development — not production-ready.** The app currently includes PDF picking, page rendering, previous/next page navigation, and pinch-to-zoom. The project has not yet been verified with a successful Android build or device test. Editing, annotations, signatures, page operations, security features, and automated tests remain planned.
+
+## Implemented
+
+- Open PDF files using the Android document picker
+- Render PDF pages with Android PdfRenderer
+- Navigate between pages
+- Pinch-to-zoom (1x–5x) and reset zoom
+- Romanian and English interface toggle
 
 ## Planned features
 
-- PDF reader: multi-page navigation, zoom, search, bookmarks
+- Document text search and page thumbnails
+- Bookmarks and reading position persistence
 - PDF annotations: highlight, notes, freehand drawing
 - Editing workflows: add text and images, rearrange and remove pages
 - Tools: merge, split, rotate, compress, export
 - Signatures and password-protected document support
-- Romanian and English localization
 - Privacy-first, on-device document processing wherever feasible
 
 ## Tech stack
 
 - Kotlin
 - Jetpack Compose and Material 3
-- Android PdfRenderer for initial rendering
+- Android PdfRenderer for page rendering
 - Minimum Android version planned: Android 8.0 (API 26)
 
 ## Build
