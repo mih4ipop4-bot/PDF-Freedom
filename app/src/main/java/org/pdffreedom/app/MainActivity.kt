@@ -730,6 +730,7 @@ private fun PdfFreedomApp() {
                     Spacer(Modifier.width(4.dp))
                     Text(if (english) "EN" else "RO")
                 }
+            }
             )
         }) { padding ->
             Column(
