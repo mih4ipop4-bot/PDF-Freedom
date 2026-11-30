@@ -6,7 +6,7 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 
 ## Current status
 
-**Early development — not production-ready.** The app currently includes PDF picking, page rendering, previous/next page navigation, pinch-to-zoom, a book-style page transition, persistent page bookmarks, last-reading-position restoration, a scrollable page-thumbnail strip, text search, and an on-device OCR fallback for scanned pages. The project has not yet been verified with a successful Android build or device test. Editing, annotations, signatures, page operations, security features, and automated tests remain planned.
+**Early development — not production-ready.** The app currently includes PDF picking, page rendering, previous/next page navigation, pinch-to-zoom, a book-style page transition, persistent page bookmarks, last-reading-position restoration, a scrollable page-thumbnail strip, text search, an on-device OCR fallback for scanned pages, and persistent per-page reading notes. The project has not yet been verified with a successful Android build or device test. Editing, annotations, signatures, page operations, security features, and automated tests remain planned.
 
 ## Implemented
 
@@ -19,6 +19,7 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 - Swipe left/right to turn pages in Book mode (when zoom is at 100%)
 - Add/remove page bookmarks and jump between bookmarked pages (persisted per PDF across app restarts)\n- Restore the last opened PDF and reading page when its persisted document permission is still available
 - On-device OCR fallback for scanned PDF pages when embedded-text search finds no matches
+- Write and save a private reading note for each PDF page; notes persist locally across app restarts
 - Romanian and English interface toggle
 
 ## Planned features
@@ -26,7 +27,7 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 - Improve OCR language selection and progress reporting
 - Add automated tests for PDF rendering, search, and bookmarks
 - More realistic page-curl animation with a curved paper edge
-- PDF annotations: highlight, notes, freehand drawing
+- Visual PDF annotations: highlight, freehand drawing, and exporting annotations into the PDF
 - Editing workflows: add text and images, rearrange and remove pages
 - Tools: merge, split, rotate, compress, export
 - Signatures and password-protected document support
