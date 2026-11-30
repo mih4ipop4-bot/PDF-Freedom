@@ -15,6 +15,8 @@ import androidx.compose.animation.rotateIn
 import androidx.compose.animation.rotateOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
@@ -61,6 +63,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -164,6 +170,61 @@ private fun ocrSearchPdfText(
     }
 }
 
+private fun encodeStrokes(strokes: List<List<Offset>>): String =
+    strokes.joinToString("|") { stroke ->
+        stroke.joinToString(";") { point -> "${point.x},${point.y}" }
+    }
+
+private fun decodeStrokes(encoded: String): List<List<Offset>> =
+    encoded.split("|").mapNotNull { stroke ->
+        val points = stroke.split(";").mapNotNull { pair ->
+            val values = pair.split(",")
+            if (values.size != 2) null else {
+                val x = values[0].toFloatOrNull()
+                val y = values[1].toFloatOrNull()
+                if (x == null || y == null) null else Offset(x, y)
+            }
+        }
+        points.takeIf { it.isNotEmpty() }
+    }
+
+@Composable
+private fun PdfDrawingOverlay(
+    strokes: List<List<Offset>>,
+    enabled: Boolean,
+    onStrokesChanged: (List<List<Offset>>) -> Unit
+) {
+    Canvas(Modifier.fillMaxSize().pointerInput(enabled, strokes) {
+        if (enabled) {
+            detectDragGestures(
+                onDragStart = { start ->
+                    onStrokesChanged(strokes + listOf(listOf(Offset(start.x / size.width, start.y / size.height))))
+                },
+                onDrag = { change, _ ->
+                    change.consume()
+                    val point = Offset(change.position.x / size.width, change.position.y / size.height)
+                    val updated = strokes.toMutableList()
+                    if (updated.isNotEmpty()) {
+                        updated[updated.lastIndex] = updated.last() + point
+                        onStrokesChanged(updated)
+                    }
+                }
+            )
+        }
+    }) {
+        strokes.forEach { points ->
+            if (points.size == 1) {
+                drawCircle(Color(0xFFE53935), 3.dp.toPx(), Offset(points[0].x * size.width, points[0].y * size.height))
+            } else if (points.size > 1) {
+                val path = Path()
+                path.moveTo(points.first().x * size.width, points.first().y * size.height)
+                points.drop(1).forEach { path.lineTo(it.x * size.width, it.y * size.height) }
+                drawPath(path, Color(0xFFE53935), style = Stroke(width = 3.dp.toPx()))
+            }
+        }
+    }
+}
+
 private fun renderPdfPage(context: android.content.Context, uri: Uri, pageIndex: Int): RenderedPage {
     val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
         ?: throw IllegalStateException("Unable to open PDF")
@@ -244,6 +305,8 @@ private fun PdfFreedomApp() {
     var searchResults by remember { mutableStateOf<List<PdfSearchResult>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var pageNote by remember { mutableStateOf("") }
+    var drawingEnabled by remember { mutableStateOf(false) }
+    var pageStrokes by remember { mutableStateOf<List<List<Offset>>>(emptyList()) }
     var bookView by remember { mutableStateOf(false) }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
@@ -332,6 +395,14 @@ private fun PdfFreedomApp() {
             "note_${uri.toString().hashCode()}_${currentPage}",
             ""
         ).orEmpty()
+    }
+
+    LaunchedEffect(selectedUri, currentPage) {
+        val uri = selectedUri
+        pageStrokes = if (uri == null) emptyList() else decodeStrokes(
+            preferences.getString("draw_${uri.toString().hashCode()}_${currentPage}", "").orEmpty()
+        )
+        drawingEnabled = false
     }
 
     val zoomState = rememberTransformableState { zoomChange, _, _ ->
@@ -456,6 +527,21 @@ private fun PdfFreedomApp() {
                                     modifier = Modifier.fillMaxSize().graphicsLayer {
                                         scaleX = zoom
                                         scaleY = zoom
+                                    }
+                                )
+                            }
+                            if (drawingEnabled || pageStrokes.isNotEmpty()) {
+                                PdfDrawingOverlay(
+                                    strokes = pageStrokes,
+                                    enabled = drawingEnabled,
+                                    onStrokesChanged = { updated ->
+                                        pageStrokes = updated
+                                        selectedUri?.let { uri ->
+                                            preferences.edit().putString(
+                                                "draw_${uri.toString().hashCode()}_${currentPage}",
+                                                encodeStrokes(updated)
+                                            ).apply()
+                                        }
                                     }
                                 )
                             }
@@ -629,6 +715,36 @@ private fun PdfFreedomApp() {
                             onClick = { jumpToBookmark(true) },
                             enabled = bookmarks.any { it > currentPage } && !loading
                         ) { Text(if (english) "Next mark" else "Semn +") }
+                    }
+
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(onClick = { drawingEnabled = !drawingEnabled }, modifier = Modifier.weight(1f)) {
+                            Text(if (drawingEnabled) {
+                                if (english) "Stop drawing" else "Oprește desenul"
+                            } else {
+                                if (english) "Draw on page" else "Desenează pe pagină"
+                            })
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                pageStrokes = emptyList()
+                                selectedUri?.let { uri ->
+                                    preferences.edit().remove("draw_${uri.toString().hashCode()}_${currentPage}").apply()
+                                }
+                            },
+                            enabled = pageStrokes.isNotEmpty()
+                        ) { Text(if (english) "Clear drawing" else "Șterge desenul") }
+                    }
+                    if (drawingEnabled) {
+                        Text(
+                            if (english) "Draw with your finger or stylus on the page."
+                            else "Desenează cu degetul sau stylus-ul direct pe pagină.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
 
                     Text(
