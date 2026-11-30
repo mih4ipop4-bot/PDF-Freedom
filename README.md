@@ -6,23 +6,23 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 
 ## Current status
 
-**Early development — not production-ready.** The app currently includes PDF picking, page rendering, previous/next page navigation, pinch-to-zoom, a book-style page transition, persistent page bookmarks, and last-reading-position restoration. The project has not yet been verified with a successful Android build or device test. Editing, annotations, signatures, page operations, security features, and automated tests remain planned.
+**Early development — not production-ready.** The app currently includes PDF picking, page rendering, previous/next page navigation, pinch-to-zoom, a book-style page transition, persistent page bookmarks, last-reading-position restoration, and a scrollable page-thumbnail strip. The project has not yet been verified with a successful Android build or device test. Editing, annotations, signatures, page operations, security features, and automated tests remain planned.
 
 ## Implemented
 
 - Open PDF files using the Android document picker
 - Render PDF pages with Android PdfRenderer
-- Navigate between pages
-- Pinch-to-zoom (1x–5x) and reset zoom
+- Navigate between pages using controls or a horizontally scrollable thumbnail strip\n- Pinch-to-zoom (1x–5x) and reset zoom
 - Standard and Book reading modes
 - Animated directional page-turn transition in Book mode
 - Swipe left/right to turn pages in Book mode (when zoom is at 100%)
 - Add/remove page bookmarks and jump between bookmarked pages (persisted per PDF across app restarts)\n- Restore the last opened PDF and reading page when its persisted document permission is still available
+- Document text search and richer thumbnail navigation controls
 - Romanian and English interface toggle
 
 ## Planned features
 
-- Document text search and page thumbnails
+- Document text search and richer thumbnail navigation controls
 - Persistent bookmarks and reading position
 - More realistic page-curl animation with a curved paper edge
 - PDF annotations: highlight, notes, freehand drawing
