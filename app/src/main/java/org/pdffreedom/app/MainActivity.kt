@@ -274,10 +274,20 @@ internal fun encodeHighlights(items: List<PageHighlight>): String = items.joinTo
 
 internal fun decodeHighlights(encoded: String): List<PageHighlight> = encoded.split("|").mapNotNull { item ->
     val values = item.split(",").map { it.toFloatOrNull() }
-    if (values.size != 4 || values.any { it == null || !it.isFinite() }) null else PageHighlight(
-        values[0]!!.coerceIn(0f, 1f), values[1]!!.coerceIn(0f, 1f),
-        values[2]!!.coerceIn(0f, 1f), values[3]!!.coerceIn(0f, 1f)
-    )
+    if (values.size != 4 || values.any { it == null || !it.isFinite() }) {
+        null
+    } else {
+        val x1 = values[0]!!.coerceIn(0f, 1f)
+        val y1 = values[1]!!.coerceIn(0f, 1f)
+        val x2 = values[2]!!.coerceIn(0f, 1f)
+        val y2 = values[3]!!.coerceIn(0f, 1f)
+        val left = minOf(x1, x2)
+        val top = minOf(y1, y2)
+        val right = maxOf(x1, x2)
+        val bottom = maxOf(y1, y2)
+        if (right - left < 0.001f || bottom - top < 0.001f) null
+        else PageHighlight(left, top, right, bottom)
+    }
 }
 
 @Composable
@@ -1018,6 +1028,17 @@ private fun PdfFreedomApp() {
                             },
                             enabled = pageHighlights.isNotEmpty()
                         ) { Text(if (english) "Undo highlight" else "Anulează marcaj") }
+                        OutlinedButton(
+                            onClick = {
+                                pageHighlights = emptyList()
+                                selectedUri?.let { uri ->
+                                    preferences.edit().remove(
+                                        "highlight_${uri.toString().hashCode()}_${currentPage}"
+                                    ).apply()
+                                }
+                            },
+                            enabled = pageHighlights.isNotEmpty()
+                        ) { Text(if (english) "Clear highlights" else "Șterge marcajele") }
                         OutlinedButton(onClick = {
                             drawingEnabled = !drawingEnabled
                             if (drawingEnabled) highlightingEnabled = false
