@@ -297,15 +297,22 @@ private fun exportAnnotatedPdf(
                         val points = stroke.points
                         if (points.size == 1) {
                             val point = points.first()
-                            val x = point.x * box.width
-                            val y = (1f - point.y) * box.height
-                            stream.moveTo(x, y)
-                            stream.lineTo(x + 0.1f, y + 0.1f)
+                            val x = box.lowerLeftX + point.x * box.width
+                            val y = box.lowerLeftY + (1f - point.y) * box.height
+                            val radius = stroke.widthDp.coerceIn(1f, 16f) / 2f
+                            stream.moveTo(x - radius, y)
+                            stream.lineTo(x + radius, y)
                         } else if (points.size > 1) {
                             val first = points.first()
-                            stream.moveTo(first.x * box.width, (1f - first.y) * box.height)
+                            stream.moveTo(
+                                box.lowerLeftX + first.x * box.width,
+                                box.lowerLeftY + (1f - first.y) * box.height
+                            )
                             points.drop(1).forEach { point ->
-                                stream.lineTo(point.x * box.width, (1f - point.y) * box.height)
+                                stream.lineTo(
+                                    box.lowerLeftX + point.x * box.width,
+                                    box.lowerLeftY + (1f - point.y) * box.height
+                                )
                             }
                         }
                         stream.stroke()
