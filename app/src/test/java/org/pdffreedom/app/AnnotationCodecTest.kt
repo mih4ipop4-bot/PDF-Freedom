@@ -53,10 +53,16 @@ class AnnotationCodecTest {
             listOf(PageHighlight(0f, 0.2f, 1f, 0.9f)),
             decodeHighlights("-0.4,0.2,1.4,0.9")
         )
+        assertEquals(
+            listOf(PageHighlight(0.1f, 0.2f, 0.8f, 0.9f)),
+            decodeHighlights("0.8,0.9,0.1,0.2")
+        )
     }
 
     @Test
-    fun malformedHighlightsAreIgnored() {
-        assertTrue(decodeHighlights("bad,0.2,0.3,0.4|0.1,NaN,0.5,0.6").isEmpty())
+    fun malformedAndZeroAreaHighlightsAreIgnored() {
+        assertTrue(
+            decodeHighlights("bad,0.2,0.3,0.4|0.1,NaN,0.5,0.6|0.2,0.2,0.2,0.8").isEmpty()
+        )
     }
 }
