@@ -203,7 +203,9 @@ internal fun decodeStrokes(encoded: String): List<DrawingStroke> {
         val style = item.substring(0, separator).split(",")
         if (style.size != 2) return@mapNotNull null
         val color = style[0].toIntOrNull() ?: return@mapNotNull null
-        val width = style[1].toFloatOrNull()?.coerceIn(1f, 16f) ?: return@mapNotNull null
+        val parsedWidth = style[1].toFloatOrNull() ?: return@mapNotNull null
+        if (!parsedWidth.isFinite()) return@mapNotNull null
+        val width = parsedWidth.coerceIn(1f, 16f)
         val points = item.substring(separator + 1).split(";").mapNotNull { pair ->
             val values = pair.split(",")
             if (values.size != 2) null else {
