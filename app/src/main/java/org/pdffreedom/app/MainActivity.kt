@@ -17,6 +17,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -101,9 +103,11 @@ private fun PdfFreedomApp() {
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var bookView by remember { mutableStateOf(false) }
+    var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
 
     fun loadPage(uri: Uri, pageIndex: Int) {
+        turnDirection = if (pageIndex >= currentPage) 1 else -1
         loading = true
         errorMessage = null
         scope.launch {
@@ -205,15 +209,39 @@ private fun PdfFreedomApp() {
                 preview?.let { bitmap ->
                     Card(Modifier.fillMaxWidth().weight(1f, fill = true)) {
                         Box(
-                            Modifier.fillMaxSize().clipToBounds().transformable(state = zoomState),
+                            Modifier.fillMaxSize().clipToBounds()
+                                .transformable(state = zoomState)
+                                .pointerInput(bookView, currentPage, pageCount, loading, zoom, selectedUri) {
+                                    if (bookView && zoom <= 1.01f) {
+                                        var dragDistance = 0f
+                                        detectHorizontalDragGestures(
+                                            onHorizontalDrag = { change, amount ->
+                                                dragDistance += amount
+                                                change.consume()
+                                            },
+                                            onDragEnd = {
+                                                if (kotlin.math.abs(dragDistance) > 72f && !loading) {
+                                                    val nextPage = if (dragDistance < 0f) currentPage + 1 else currentPage - 1
+                                                    if (nextPage in 0 until pageCount) {
+                                                        selectedUri?.let { loadPage(it, nextPage) }
+                                                    }
+                                                }
+                                                dragDistance = 0f
+                                            },
+                                            onDragCancel = { dragDistance = 0f }
+                                        )
+                                    }
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             if (bookView) {
                                 AnimatedContent(
                                     targetState = bitmap,
                                     transitionSpec = {
-                                        (rotateIn(initialAngle = 82f) + fadeIn()) togetherWith
-                                            (rotateOut(targetAngle = -82f) + fadeOut())
+                                        val enterAngle = if (turnDirection > 0) 88f else -88f
+                                        val exitAngle = -enterAngle
+                                        (rotateIn(initialAngle = enterAngle) + fadeIn()) togetherWith
+                                            (rotateOut(targetAngle = exitAngle) + fadeOut())
                                     },
                                     label = "book-page-turn"
                                 ) { pageBitmap ->
@@ -240,6 +268,13 @@ private fun PdfFreedomApp() {
                         }
                     }
 
+                    if (bookView) {
+                        Text(
+                            if (english) "Swipe left/right to turn pages" else "Glisează stânga/dreapta pentru a întoarce pagina",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
