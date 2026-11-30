@@ -733,13 +733,23 @@ private fun PdfFreedomApp() {
                         }
                         OutlinedButton(
                             onClick = {
+                                pageStrokes = pageStrokes.dropLast(1)
+                                selectedUri?.let { uri ->
+                                    val key = "draw_${uri.toString().hashCode()}_${currentPage}"
+                                    preferences.edit().putString(key, encodeStrokes(pageStrokes)).apply()
+                                }
+                            },
+                            enabled = pageStrokes.isNotEmpty()
+                        ) { Text(if (english) "Undo" else "Anulează") }
+                        OutlinedButton(
+                            onClick = {
                                 pageStrokes = emptyList()
                                 selectedUri?.let { uri ->
                                     preferences.edit().remove("draw_${uri.toString().hashCode()}_${currentPage}").apply()
                                 }
                             },
                             enabled = pageStrokes.isNotEmpty()
-                        ) { Text(if (english) "Clear drawing" else "Șterge desenul") }
+                        ) { Text(if (english) "Clear all" else "Șterge tot") }
                     }
                     if (drawingEnabled) {
                         Text(
