@@ -19,6 +19,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
@@ -689,20 +692,26 @@ private fun PdfFreedomApp() {
 
     MaterialTheme(
         colorScheme = androidx.compose.material3.lightColorScheme(
-            primary = Color(0xFF7053A4),
+            primary = Color(0xFF087F8C),
             onPrimary = Color.White,
-            primaryContainer = Color(0xFFE9DDFB),
-            onPrimaryContainer = Color(0xFF281746),
-            secondary = Color(0xFF8A72B2),
-            background = Color(0xFFFFF9FF),
-            surface = Color(0xFFFFF9FF),
-            surfaceVariant = Color(0xFFF0EAF4),
-            onSurface = Color(0xFF211D25),
-            onSurfaceVariant = Color(0xFF625B68)
+            primaryContainer = Color(0xFFD4F5F7),
+            onPrimaryContainer = Color(0xFF073A40),
+            secondary = Color(0xFF48B8C2),
+            background = Color(0xFFF0F4F4),
+            surface = Color(0xFFFFFFFF),
+            surfaceVariant = Color(0xFFE7F0F0),
+            onSurface = Color(0xFF102F33),
+            onSurfaceVariant = Color(0xFF60777A)
         )
     ) {
-        Scaffold(topBar = {
-            TopAppBar(title = {
+        Scaffold(
+            containerColor = Color(0xFFF0F4F4),
+            topBar = {
+            TopAppBar(
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                containerColor = Color(0xFFBDEFF1)
+            ),
+            title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.Icon(Icons.Default.Description, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
@@ -721,24 +730,38 @@ private fun PdfFreedomApp() {
                     Spacer(Modifier.width(4.dp))
                     Text(if (english) "EN" else "RO")
                 }
-            })
+            )
         }) { padding ->
             Column(
-                Modifier.fillMaxSize().padding(padding).padding(16.dp),
+                Modifier.fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFFBDEFF1), Color(0xFFEAF4F2), Color(0xFFF0F2F2))
+                        )
+                    )
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
                     if (english) "Your documents, your freedom." else "Documentele tale, libertatea ta.",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color(0xFF073A40),
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     if (english) "A private, open-source PDF reader for Android." else "Un cititor PDF privat și open-source pentru Android.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = Color(0xFF41696D)
                 )
                 Button(
                     onClick = { picker.launch(arrayOf("application/pdf")) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().height(58.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF073A40),
+                        contentColor = Color.White
+                    )
                 ) {
                     androidx.compose.material3.Icon(Icons.Default.FolderOpen, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
@@ -770,7 +793,12 @@ private fun PdfFreedomApp() {
                 if (loading) Text(if (english) "Loading page…" else "Se încarcă pagina…")
 
                 preview?.let { bitmap ->
-                    Card(Modifier.fillMaxWidth().weight(1f, fill = true)) {
+                    Card(
+                        Modifier.fillMaxWidth().height(430.dp),
+                        shape = RoundedCornerShape(28.dp),
+                        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 5.dp)
+                    ) {
                         Box(
                             Modifier.fillMaxSize().clipToBounds()
                                 .transformable(state = zoomState)
