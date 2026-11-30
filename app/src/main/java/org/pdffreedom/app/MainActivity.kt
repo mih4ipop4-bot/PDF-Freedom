@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
 private data class RenderedPage(val bitmap: Bitmap, val pageCount: Int)
 private data class PdfSearchResult(val pageIndex: Int, val snippet: String)
 private data class DrawingStroke(val points: List<Offset>, val colorArgb: Int, val widthDp: Float)
+private data class PageHighlight(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
 private fun searchPdfText(
     context: android.content.Context,
@@ -263,12 +264,81 @@ private fun PdfDrawingOverlay(
     }
 }
 
+private fun encodeHighlights(items: List<PageHighlight>): String = items.joinToString("|") {
+    "${it.left},${it.top},${it.right},${it.bottom}"
+}
+
+private fun decodeHighlights(encoded: String): List<PageHighlight> = encoded.split("|").mapNotNull { item ->
+    val values = item.split(",").mapNotNull { it.toFloatOrNull() }
+    if (values.size != 4) null else PageHighlight(
+        values[0].coerceIn(0f, 1f), values[1].coerceIn(0f, 1f),
+        values[2].coerceIn(0f, 1f), values[3].coerceIn(0f, 1f)
+    )
+}
+
+@Composable
+private fun PdfHighlightOverlay(
+    highlights: List<PageHighlight>,
+    enabled: Boolean,
+    onHighlightsChanged: (List<PageHighlight>) -> Unit
+) {
+    var dragStart by remember { mutableStateOf<Offset?>(null) }
+    var dragEnd by remember { mutableStateOf<Offset?>(null) }
+    Canvas(Modifier.fillMaxSize().pointerInput(enabled) {
+        if (enabled) {
+            detectDragGestures(
+                onDragStart = { start -> dragStart = start; dragEnd = start },
+                onDrag = { change, _ -> change.consume(); dragEnd = change.position },
+                onDragEnd = {
+                    val start = dragStart
+                    val end = dragEnd
+                    if (start != null && end != null) {
+                        val left = minOf(start.x, end.x) / size.width
+                        val top = minOf(start.y, end.y) / size.height
+                        val right = maxOf(start.x, end.x) / size.width
+                        val bottom = maxOf(start.y, end.y) / size.height
+                        if (right - left > 0.008f && bottom - top > 0.008f) {
+                            onHighlightsChanged(highlights + PageHighlight(left, top, right, bottom))
+                        }
+                    }
+                    dragStart = null
+                    dragEnd = null
+                },
+                onDragCancel = { dragStart = null; dragEnd = null }
+            )
+        }
+    }) {
+        highlights.forEach { item ->
+            drawRect(
+                color = Color(0xFFFFEB3B).copy(alpha = 0.35f),
+                topLeft = Offset(item.left * size.width, item.top * size.height),
+                size = androidx.compose.ui.geometry.Size(
+                    (item.right - item.left) * size.width,
+                    (item.bottom - item.top) * size.height
+                )
+            )
+        }
+        val start = dragStart
+        val end = dragEnd
+        if (enabled && start != null && end != null) {
+            drawRect(
+                color = Color(0xFFFFEB3B).copy(alpha = 0.35f),
+                topLeft = Offset(minOf(start.x, end.x), minOf(start.y, end.y)),
+                size = androidx.compose.ui.geometry.Size(
+                    kotlin.math.abs(end.x - start.x), kotlin.math.abs(end.y - start.y)
+                )
+            )
+        }
+    }
+}
+
 private fun exportAnnotatedPdf(
     context: android.content.Context,
     sourceUri: Uri,
     destinationUri: Uri,
     notes: Map<Int, String>,
-    drawings: Map<Int, List<DrawingStroke>>
+    drawings: Map<Int, List<DrawingStroke>>,
+    highlights: Map<Int, List<PageHighlight>>
 ) {
     com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
     val input = context.contentResolver.openInputStream(sourceUri)
@@ -278,6 +348,25 @@ private fun exportAnnotatedPdf(
         for (pageIndex in 0 until document.numberOfPages) {
             val page = document.getPage(pageIndex)
             val box = page.mediaBox
+            highlights[pageIndex].orEmpty().forEach { highlight ->
+                val rectangle = com.tom_roush.pdfbox.pdmodel.common.PDRectangle(
+                    box.lowerLeftX + highlight.left * box.width,
+                    box.lowerLeftY + (1f - highlight.bottom) * box.height,
+                    (highlight.right - highlight.left) * box.width,
+                    (highlight.bottom - highlight.top) * box.height
+                )
+                val annotation = com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquareCircle()
+                annotation.subtype = "Square"
+                annotation.rectangle = rectangle
+                val yellow = com.tom_roush.pdfbox.pdmodel.graphics.color.PDColor(
+                    floatArrayOf(1f, 0.92f, 0.15f),
+                    com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceRGB.INSTANCE
+                )
+                annotation.color = yellow
+                annotation.interiorColor = yellow
+                annotation.constantOpacity = 0.35f
+                page.annotations.add(annotation)
+            }
             val strokes = drawings[pageIndex].orEmpty()
             if (strokes.isNotEmpty()) {
                 com.tom_roush.pdfbox.pdmodel.PDPageContentStream(
@@ -420,6 +509,8 @@ private fun PdfFreedomApp() {
     var pageNote by remember { mutableStateOf("") }
     var drawingEnabled by remember { mutableStateOf(false) }
     var pageStrokes by remember { mutableStateOf<List<DrawingStroke>>(emptyList()) }
+    var pageHighlights by remember { mutableStateOf<List<PageHighlight>>(emptyList()) }
+    var highlightingEnabled by remember { mutableStateOf(false) }
     var drawingColor by remember { mutableIntStateOf(0xFFE53935.toInt()) }
     var drawingWidth by remember { mutableFloatStateOf(3f) }
     var exportStatus by remember { mutableStateOf<String?>(null) }
@@ -499,8 +590,15 @@ private fun PdfFreedomApp() {
                     val strokes = if (index == currentPage) pageStrokes else decodeStrokes(encoded)
                     if (strokes.isNotEmpty()) index to strokes else null
                 }.toMap()
+                val highlights = (0 until pageCount).mapNotNull { index ->
+                    val encoded = preferences.getString(
+                        "highlight_${sourceUri.toString().hashCode()}_${index}", ""
+                    ).orEmpty()
+                    val items = if (index == currentPage) pageHighlights else decodeHighlights(encoded)
+                    if (items.isNotEmpty()) index to items else null
+                }.toMap()
                 val result = withContext(Dispatchers.IO) {
-                    runCatching { exportAnnotatedPdf(context, sourceUri, destinationUri, notes, drawings) }
+                    runCatching { exportAnnotatedPdf(context, sourceUri, destinationUri, notes, drawings, highlights) }
                 }
                 exportStatus = if (result.isSuccess) {
                     if (english) "Annotated PDF copy saved." else "Copia PDF cu adnotări salvată."
@@ -553,7 +651,11 @@ private fun PdfFreedomApp() {
         pageStrokes = if (uri == null) emptyList() else decodeStrokes(
             preferences.getString("draw_${uri.toString().hashCode()}_${currentPage}", "").orEmpty()
         )
+        pageHighlights = if (uri == null) emptyList() else decodeHighlights(
+            preferences.getString("highlight_${uri.toString().hashCode()}_${currentPage}", "").orEmpty()
+        )
         drawingEnabled = false
+        highlightingEnabled = false
     }
 
     val zoomState = rememberTransformableState { zoomChange, _, _ ->
@@ -678,6 +780,21 @@ private fun PdfFreedomApp() {
                                     modifier = Modifier.fillMaxSize().graphicsLayer {
                                         scaleX = zoom
                                         scaleY = zoom
+                                    }
+                                )
+                            }
+                            if (highlightingEnabled || pageHighlights.isNotEmpty()) {
+                                PdfHighlightOverlay(
+                                    highlights = pageHighlights,
+                                    enabled = highlightingEnabled,
+                                    onHighlightsChanged = { updated ->
+                                        pageHighlights = updated
+                                        selectedUri?.let { uri ->
+                                            preferences.edit().putString(
+                                                "highlight_${uri.toString().hashCode()}_${currentPage}",
+                                                encodeHighlights(updated)
+                                            ).apply()
+                                        }
                                     }
                                 )
                             }
@@ -874,7 +991,33 @@ private fun PdfFreedomApp() {
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(onClick = { drawingEnabled = !drawingEnabled }, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = {
+                                highlightingEnabled = !highlightingEnabled
+                                if (highlightingEnabled) drawingEnabled = false
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(if (highlightingEnabled) {
+                            if (english) "Stop highlight" else "Oprește evidențierea"
+                        } else {
+                            if (english) "Highlight area" else "Evidențiază zonă"
+                        }) }
+                        OutlinedButton(
+                            onClick = {
+                                pageHighlights = pageHighlights.dropLast(1)
+                                selectedUri?.let { uri ->
+                                    preferences.edit().putString(
+                                        "highlight_${uri.toString().hashCode()}_${currentPage}",
+                                        encodeHighlights(pageHighlights)
+                                    ).apply()
+                                }
+                            },
+                            enabled = pageHighlights.isNotEmpty()
+                        ) { Text(if (english) "Undo highlight" else "Anulează marcaj") }
+                        OutlinedButton(onClick = {
+                            drawingEnabled = !drawingEnabled
+                            if (drawingEnabled) highlightingEnabled = false
+                        }, modifier = Modifier.weight(1f)) {
                             Text(if (drawingEnabled) {
                                 if (english) "Stop drawing" else "Oprește desenul"
                             } else {
@@ -928,6 +1071,14 @@ private fun PdfFreedomApp() {
                                 enabled = drawingWidth != width
                             ) { Text("${width.toInt()} dp") }
                         }
+                    }
+                    if (highlightingEnabled) {
+                        Text(
+                            if (english) "Drag over an area of the page to add a translucent yellow highlight."
+                            else "Trage peste o zonă a paginii pentru a adăuga o evidențiere galbenă transparentă.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                     if (drawingEnabled) {
                         Text(
