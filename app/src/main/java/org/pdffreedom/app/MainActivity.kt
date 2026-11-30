@@ -9,7 +9,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,13 +37,17 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,40 +62,64 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private data class RenderedPage(val bitmap: Bitmap, val pageCount: Int)
+
+private fun renderPdfPage(context: android.content.Context, uri: Uri, pageIndex: Int): RenderedPage {
+    val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
+        ?: throw IllegalStateException("Unable to open PDF")
+    descriptor.use { pfd ->
+        PdfRenderer(pfd).use { renderer ->
+            require(renderer.pageCount > 0) { "PDF has no pages" }
+            require(pageIndex in 0 until renderer.pageCount) { "Page is out of range" }
+            renderer.openPage(pageIndex).use { page ->
+                val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                return RenderedPage(bitmap, renderer.pageCount)
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PdfFreedomApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var english by remember { mutableStateOf(false) }
+    var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
-    var pages by remember { mutableStateOf(0) }
+    var pageCount by remember { mutableIntStateOf(0) }
+    var currentPage by remember { mutableIntStateOf(0) }
+    var zoom by remember { mutableFloatStateOf(1f) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+
+    fun loadPage(uri: Uri, pageIndex: Int) {
+        loading = true
+        errorMessage = null
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { renderPdfPage(context, uri, pageIndex) }
+            }
+            result.onSuccess { rendered ->
+                selectedUri = uri
+                preview = rendered.bitmap
+                pageCount = rendered.pageCount
+                currentPage = pageIndex
+                zoom = 1f
+            }.onFailure {
+                errorMessage = if (english) "Could not render this PDF page." else "Nu s-a putut reda această pagină PDF."
+            }
+            loading = false
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            errorMessage = null
-            scope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
-                            ?: error("Unable to open PDF")
-                        descriptor.use { pfd ->
-                            PdfRenderer(pfd).use { renderer ->
-                                require(renderer.pageCount > 0) { "PDF has no pages" }
-                                renderer.openPage(0).use { page ->
-                                    val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
-                                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                                    bitmap to renderer.pageCount
-                                }
-                            }
-                        }
-                    }
-                }
-                result.onSuccess { (bitmap, count) -> preview = bitmap; pages = count }
-                    .onFailure { preview = null; errorMessage = if (english) "Could not preview this PDF." else "Nu s-a putut previzualiza acest PDF." }
-            }
-        }
+        if (uri != null) loadPage(uri, 0)
+    }
+
+    val zoomState = rememberTransformableState { zoomChange, _, _ ->
+        zoom = (zoom * zoomChange).coerceIn(1f, 5f)
     }
 
     MaterialTheme {
@@ -107,30 +138,99 @@ private fun PdfFreedomApp() {
                 }
             })
         }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(if (english) "Your documents, your freedom." else "Documentele tale, libertatea ta.", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(if (english) "A private, open-source PDF workspace for Android." else "Un spațiu PDF privat și open-source pentru Android.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        androidx.compose.material3.Icon(Icons.Default.MenuBook, contentDescription = null, modifier = Modifier.size(32.dp))
-                        Text(if (english) "Open a PDF document" else "Deschide un document PDF", style = MaterialTheme.typography.titleLarge)
-                        Text(if (english) "Select a PDF from your device. This starter version previews its first page." else "Alege un PDF de pe dispozitiv. Această versiune inițială previzualizează prima pagină.")
-                        Button(onClick = { picker.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.material3.Icon(Icons.Default.FolderOpen, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (english) "Choose PDF" else "Alege PDF")
+            Column(
+                Modifier.fillMaxSize().padding(padding).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    if (english) "Your documents, your freedom." else "Documentele tale, libertatea ta.",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    if (english) "A private, open-source PDF reader for Android." else "Un cititor PDF privat și open-source pentru Android.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(
+                    onClick = { picker.launch(arrayOf("application/pdf")) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    androidx.compose.material3.Icon(Icons.Default.FolderOpen, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (english) "Open PDF" else "Deschide PDF")
+                }
+
+                errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (loading) {
+                    Text(if (english) "Loading page…" else "Se încarcă pagina…")
+                }
+
+                preview?.let { bitmap ->
+                    Card(Modifier.fillMaxWidth().weight(1f, fill = true)) {
+                        Box(
+                            Modifier.fillMaxSize().clipToBounds()
+                                .transformable(state = zoomState),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                bitmap.asImageBitmap(),
+                                contentDescription = if (english) "PDF page ${currentPage + 1}" else "Pagina PDF ${currentPage + 1}",
+                                modifier = Modifier.fillMaxSize().graphicsLayer {
+                                    scaleX = zoom
+                                    scaleY = zoom
+                                }
+                            )
                         }
                     }
-                }
-                errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                preview?.let { bitmap ->
-                    Text(if (english) "Preview · $pages pages" else "Previzualizare · $pages pagini", fontWeight = FontWeight.SemiBold)
-                    Card(Modifier.fillMaxWidth()) {
-                        Image(bitmap.asImageBitmap(), contentDescription = "PDF page", modifier = Modifier.fillMaxWidth().height(360.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = { selectedUri?.let { loadPage(it, currentPage - 1) } },
+                            enabled = currentPage > 0 && !loading
+                        ) { Text(if (english) "Previous" else "Înapoi") }
+                        Text(
+                            if (english) "Page ${currentPage + 1} of $pageCount"
+                            else "Pagina ${currentPage + 1} din $pageCount",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        OutlinedButton(
+                            onClick = { selectedUri?.let { loadPage(it, currentPage + 1) } },
+                            enabled = currentPage < pageCount - 1 && !loading
+                        ) { Text(if (english) "Next" else "Înainte") }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(onClick = { zoom = 1f }) {
+                            Text(if (english) "Reset zoom" else "Resetează zoom")
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text("${(zoom * 100).toInt()}%")
                     }
                 } ?: run {
-                    Spacer(Modifier.height(4.dp))
-                    Text(if (english) "Coming next: multi-page reading, annotations, signatures and PDF tools." else "Urmează: citire multipagină, adnotări, semnături și instrumente PDF.")
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            androidx.compose.material3.Icon(Icons.Default.MenuBook, contentDescription = null, modifier = Modifier.size(36.dp))
+                            Text(
+                                if (english) "Open a PDF to start reading." else "Deschide un PDF pentru a începe lectura.",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                if (english) "Multi-page navigation and pinch-to-zoom are now included."
+                                else "Navigarea multipagină și zoom-ul cu două degete sunt disponibile."
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                 }
             }
         }
