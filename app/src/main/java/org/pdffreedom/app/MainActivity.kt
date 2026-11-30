@@ -243,6 +243,7 @@ private fun PdfFreedomApp() {
     var searchText by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<PdfSearchResult>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
+    var pageNote by remember { mutableStateOf("") }
     var bookView by remember { mutableStateOf(false) }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
@@ -323,6 +324,14 @@ private fun PdfFreedomApp() {
                 loadPage(savedUri, savedPage)
             }
         }
+    }
+
+    LaunchedEffect(selectedUri, currentPage) {
+        val uri = selectedUri
+        pageNote = if (uri == null) "" else preferences.getString(
+            "note_${uri.toString().hashCode()}_${currentPage}",
+            ""
+        ).orEmpty()
     }
 
     val zoomState = rememberTransformableState { zoomChange, _, _ ->
@@ -620,6 +629,32 @@ private fun PdfFreedomApp() {
                             onClick = { jumpToBookmark(true) },
                             enabled = bookmarks.any { it > currentPage } && !loading
                         ) { Text(if (english) "Next mark" else "Semn +") }
+                    }
+
+                    Text(
+                        if (english) "Page note" else "Notiță pentru pagină",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    OutlinedTextField(
+                        value = pageNote,
+                        onValueChange = { pageNote = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        maxLines = 4,
+                        label = { Text(if (english) "Write a note for this page" else "Scrie o notiță pentru această pagină") }
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            selectedUri?.let { uri ->
+                                preferences.edit()
+                                    .putString("note_${uri.toString().hashCode()}_${currentPage}", pageNote.trim())
+                                    .apply()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = selectedUri != null && !loading
+                    ) {
+                        Text(if (english) "Save page note" else "Salvează notița")
                     }
 
                     Row(
