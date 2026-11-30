@@ -1274,7 +1274,28 @@ private fun PdfFreedomApp() {
                     Modifier.weight(1f).fillMaxWidth()
                         .background(Color(0xFF191720), RoundedCornerShape(24.dp))
                         .clipToBounds()
-                        .transformable(state = zoomState),
+                        .transformable(state = zoomState)
+                        .pointerInput(currentPage, pageCount, loading, zoom) {
+                            if (zoom <= 1.01f) {
+                                var dragDistance = 0f
+                                detectHorizontalDragGestures(
+                                    onHorizontalDrag = { change, amount ->
+                                        dragDistance += amount
+                                        change.consume()
+                                    },
+                                    onDragEnd = {
+                                        if (kotlin.math.abs(dragDistance) > 64f && !loading) {
+                                            val nextPage = if (dragDistance < 0f) currentPage + 1 else currentPage - 1
+                                            if (nextPage in 0 until pageCount) {
+                                                selectedUri?.let { loadPage(it, nextPage) }
+                                            }
+                                        }
+                                        dragDistance = 0f
+                                    },
+                                    onDragCancel = { dragDistance = 0f }
+                                )
+                            }
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     preview?.let { pageBitmap ->
