@@ -43,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -78,6 +79,39 @@ class MainActivity : ComponentActivity() {
 }
 
 private data class RenderedPage(val bitmap: Bitmap, val pageCount: Int)
+private data class PdfSearchResult(val pageIndex: Int, val snippet: String)
+
+private fun searchPdfText(
+    context: android.content.Context,
+    uri: Uri,
+    query: String
+): List<PdfSearchResult> {
+    com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+    val input = context.contentResolver.openInputStream(uri)
+        ?: throw IllegalStateException("Unable to open PDF")
+    input.use { stream ->
+        com.tom_roush.pdfbox.pdmodel.PDDocument.load(stream).use { document ->
+            val stripper = com.tom_roush.pdfbox.text.PDFTextStripper()
+            val results = mutableListOf<PdfSearchResult>()
+            for (pageNumber in 1..document.numberOfPages) {
+                stripper.startPage = pageNumber
+                stripper.endPage = pageNumber
+                val pageText = stripper.getText(document)
+                if (pageText.contains(query, ignoreCase = true)) {
+                    val matchingLine = pageText.lineSequence()
+                        .firstOrNull { it.contains(query, ignoreCase = true) }
+                        ?.trim()
+                        .orEmpty()
+                    val snippet = if (matchingLine.length > 120) {
+                        matchingLine.take(117) + "…"
+                    } else matchingLine
+                    results.add(PdfSearchResult(pageNumber - 1, snippet))
+                }
+            }
+            return results
+        }
+    }
+}
 
 private fun renderPdfPage(context: android.content.Context, uri: Uri, pageIndex: Int): RenderedPage {
     val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
@@ -155,6 +189,9 @@ private fun PdfFreedomApp() {
     var zoom by remember { mutableFloatStateOf(1f) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var searchText by remember { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<PdfSearchResult>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
     var bookView by remember { mutableStateOf(false) }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
@@ -390,6 +427,88 @@ private fun PdfFreedomApp() {
                             onClick = { selectedUri?.let { loadPage(it, currentPage + 1) } },
                             enabled = currentPage < pageCount - 1 && !loading
                         ) { Text(if (english) "Next" else "Înainte") }
+                    }
+
+                    Text(
+                        if (english) "Find in document" else "Caută în document",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    OutlinedTextField(
+                        value = searchText,
+                        onValueChange = { searchText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(if (english) "Search text" else "Text de căutat") }
+                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            onClick = {
+                                val uri = selectedUri
+                                val query = searchText.trim()
+                                if (uri != null && query.isNotEmpty() && !searching) {
+                                    searching = true
+                                    searchResults = emptyList()
+                                    scope.launch {
+                                        val result = withContext(Dispatchers.IO) {
+                                            runCatching { searchPdfText(context, uri, query) }
+                                        }
+                                        result.onSuccess { searchResults = it }
+                                            .onFailure {
+                                                errorMessage = if (english) {
+                                                    "Text search failed. This PDF may contain scanned images only."
+                                                } else {
+                                                    "Căutarea a eșuat. Este posibil ca PDF-ul să conțină doar pagini scanate."
+                                                }
+                                            }
+                                        searching = false
+                                    }
+                                }
+                            },
+                            enabled = searchText.isNotBlank() && !searching && !loading
+                        ) {
+                            Text(if (searching) {
+                                if (english) "Searching…" else "Se caută…"
+                            } else {
+                                if (english) "Search" else "Caută"
+                            })
+                        }
+                        OutlinedButton(
+                            onClick = { searchResults = emptyList(); searchText = "" },
+                            enabled = searchText.isNotEmpty() || searchResults.isNotEmpty()
+                        ) { Text(if (english) "Clear" else "Șterge") }
+                        Text(
+                            if (english) "${searchResults.size} pages found" else "${searchResults.size} pagini găsite",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    if (searchResults.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            searchResults.take(8).forEach { result ->
+                                OutlinedButton(
+                                    onClick = {
+                                        selectedUri?.let { loadPage(it, result.pageIndex) }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !loading
+                                ) {
+                                    Text(
+                                        if (english) "Page ${result.pageIndex + 1}: ${result.snippet}"
+                                        else "Pagina ${result.pageIndex + 1}: ${result.snippet}",
+                                        maxLines = 2
+                                    )
+                                }
+                            }
+                            if (searchResults.size > 8) {
+                                Text(
+                                    if (english) "Showing first 8 matches." else "Sunt afișate primele 8 rezultate.",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
                     }
 
                     Text(
