@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun documentStorageKey(documentUri: String): String {
+internal fun documentStorageKey(documentUri: String): String {
     val digest = java.security.MessageDigest.getInstance("SHA-256")
         .digest(documentUri.toByteArray(Charsets.UTF_8))
     return digest.joinToString("") { byte -> "%02x".format(byte) }
