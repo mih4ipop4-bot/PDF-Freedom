@@ -6,7 +6,7 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 
 ## Current status
 
-**Early development — not production-ready.** The app currently includes PDF picking, page rendering, previous/next page navigation, pinch-to-zoom, a book-style page transition, persistent page bookmarks, last-reading-position restoration, a scrollable page-thumbnail strip, text search, an on-device OCR fallback for scanned pages, persistent per-page reading notes, and freehand drawing overlays saved per page with single-stroke undo and clear-all controls. The project has not yet been verified with a successful Android build or device test. Editing, annotations, signatures, page operations, security features, and automated tests remain planned.
+**Early development — not production-ready.** The app currently includes PDF picking, page rendering, previous/next page navigation, pinch-to-zoom, a book-style page transition, persistent page bookmarks, last-reading-position restoration, a scrollable page-thumbnail strip, text search, an on-device OCR fallback for scanned pages, persistent per-page reading notes, and freehand drawing overlays saved per page with single-stroke undo, clear-all, four pen colors, and three thickness settings. The project has not yet been verified with a successful Android build or device test. Editing, annotations, signatures, page operations, security features, and automated tests remain planned.
 
 ## Implemented
 
@@ -21,7 +21,7 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 - Restore the last opened PDF and reading page when its persisted document permission is still available
 - On-device OCR fallback for scanned PDF pages when embedded-text search finds no matches
 - Write and save a private reading note for each PDF page; notes persist locally across app restarts
-- Draw freehand with a finger or stylus over a page; strokes are stored locally per PDF and page, with undo for the latest stroke and clear-all
+- Draw freehand with a finger or stylus over a page; strokes are stored locally per PDF and page, with undo for the latest stroke, clear-all, four selectable colors, and three selectable stroke thicknesses
 - Romanian and English interface toggle
 
 ## Planned features
