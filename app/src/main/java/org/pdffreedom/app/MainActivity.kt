@@ -11,9 +11,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.rotateIn
-import androidx.compose.animation.rotateOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -369,16 +369,15 @@ private fun exportAnnotatedPdf(
                     (highlight.right - highlight.left) * box.width,
                     (highlight.bottom - highlight.top) * box.height
                 )
-                val annotation = com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquareCircle()
-                annotation.subtype = "Square"
-                annotation.rectangle = rectangle
+                val annotation = com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquareCircle("Square")
+                annotation.setRectangle(rectangle)
                 val yellow = com.tom_roush.pdfbox.pdmodel.graphics.color.PDColor(
                     floatArrayOf(1f, 0.92f, 0.15f),
                     com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceRGB.INSTANCE
                 )
-                annotation.color = yellow
-                annotation.interiorColor = yellow
-                annotation.constantOpacity = 0.35f
+                annotation.setColor(yellow)
+                annotation.setInteriorColor(yellow)
+                annotation.setConstantOpacity(0.35f)
                 page.annotations.add(annotation)
             }
             val strokes = drawings[pageIndex].orEmpty()
@@ -429,7 +428,7 @@ private fun exportAnnotatedPdf(
                 annotation.rectangle = com.tom_roush.pdfbox.pdmodel.common.PDRectangle(
                     24f, 24f, 24f, 24f
                 )
-                annotation.isOpen = false
+                annotation.setOpen(false)
                 page.annotations.add(annotation)
             }
         }
@@ -770,10 +769,9 @@ private fun PdfFreedomApp() {
                                 AnimatedContent(
                                     targetState = bitmap,
                                     transitionSpec = {
-                                        val enterAngle = if (turnDirection > 0) 88f else -88f
-                                        val exitAngle = -enterAngle
-                                        (rotateIn(initialAngle = enterAngle) + fadeIn()) togetherWith
-                                            (rotateOut(targetAngle = exitAngle) + fadeOut())
+                                        val direction = if (turnDirection > 0) 1 else -1
+                                        (slideInHorizontally { fullWidth -> direction * fullWidth } + fadeIn()) togetherWith
+                                            (slideOutHorizontally { fullWidth -> -direction * fullWidth } + fadeOut())
                                     },
                                     label = "book-page-turn"
                                 ) { pageBitmap ->
