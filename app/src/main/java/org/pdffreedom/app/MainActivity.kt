@@ -194,18 +194,21 @@ private fun PdfDrawingOverlay(
     enabled: Boolean,
     onStrokesChanged: (List<List<Offset>>) -> Unit
 ) {
-    Canvas(Modifier.fillMaxSize().pointerInput(enabled, strokes) {
+    Canvas(Modifier.fillMaxSize().pointerInput(enabled) {
+        var workingStrokes = strokes
         if (enabled) {
             detectDragGestures(
                 onDragStart = { start ->
-                    onStrokesChanged(strokes + listOf(listOf(Offset(start.x / size.width, start.y / size.height))))
+                    workingStrokes = workingStrokes + listOf(listOf(Offset(start.x / size.width, start.y / size.height)))
+                    onStrokesChanged(workingStrokes)
                 },
                 onDrag = { change, _ ->
                     change.consume()
                     val point = Offset(change.position.x / size.width, change.position.y / size.height)
-                    val updated = strokes.toMutableList()
+                    val updated = workingStrokes.toMutableList()
                     if (updated.isNotEmpty()) {
                         updated[updated.lastIndex] = updated.last() + point
+                        workingStrokes = updated
                         onStrokesChanged(updated)
                     }
                 }
