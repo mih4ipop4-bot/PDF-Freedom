@@ -607,20 +607,20 @@ private fun PdfFreedomApp() {
             scope.launch {
                 val notes = (0 until pageCount).mapNotNull { index ->
                     val note = if (index == currentPage) pageNote.trim() else preferences.getString(
-                        "note_${sourceUri.toString().hashCode()}_${index}", ""
+                        "note_${documentStorageKey(sourceUri.toString())}_${index}", ""
                     ).orEmpty()
                     if (note.isNotBlank()) index to note else null
                 }.toMap()
                 val drawings = (0 until pageCount).mapNotNull { index ->
                     val encoded = preferences.getString(
-                        "draw_${sourceUri.toString().hashCode()}_${index}", ""
+                        "draw_${documentStorageKey(sourceUri.toString())}_${index}", ""
                     ).orEmpty()
                     val strokes = if (index == currentPage) pageStrokes else decodeStrokes(encoded)
                     if (strokes.isNotEmpty()) index to strokes else null
                 }.toMap()
                 val highlights = (0 until pageCount).mapNotNull { index ->
                     val encoded = preferences.getString(
-                        "highlight_${sourceUri.toString().hashCode()}_${index}", ""
+                        "highlight_${documentStorageKey(sourceUri.toString())}_${index}", ""
                     ).orEmpty()
                     val items = if (index == currentPage) pageHighlights else decodeHighlights(encoded)
                     if (items.isNotEmpty()) index to items else null
@@ -669,7 +669,7 @@ private fun PdfFreedomApp() {
     LaunchedEffect(selectedUri, currentPage) {
         val uri = selectedUri
         pageNote = if (uri == null) "" else preferences.getString(
-            "note_${uri.toString().hashCode()}_${currentPage}",
+            "note_${documentStorageKey(uri.toString())}_${currentPage}",
             ""
         ).orEmpty()
     }
@@ -677,10 +677,10 @@ private fun PdfFreedomApp() {
     LaunchedEffect(selectedUri, currentPage) {
         val uri = selectedUri
         pageStrokes = if (uri == null) emptyList() else decodeStrokes(
-            preferences.getString("draw_${uri.toString().hashCode()}_${currentPage}", "").orEmpty()
+            preferences.getString("draw_${documentStorageKey(uri.toString())}_${currentPage}", "").orEmpty()
         )
         pageHighlights = if (uri == null) emptyList() else decodeHighlights(
-            preferences.getString("highlight_${uri.toString().hashCode()}_${currentPage}", "").orEmpty()
+            preferences.getString("highlight_${documentStorageKey(uri.toString())}_${currentPage}", "").orEmpty()
         )
         drawingEnabled = false
         highlightingEnabled = false
@@ -863,7 +863,7 @@ private fun PdfFreedomApp() {
                                         pageHighlights = updated
                                         selectedUri?.let { uri ->
                                             preferences.edit().putString(
-                                                "highlight_${uri.toString().hashCode()}_${currentPage}",
+                                                "highlight_${documentStorageKey(uri.toString())}_${currentPage}",
                                                 encodeHighlights(updated)
                                             ).apply()
                                         }
@@ -880,7 +880,7 @@ private fun PdfFreedomApp() {
                                         pageStrokes = updated
                                         selectedUri?.let { uri ->
                                             preferences.edit().putString(
-                                                "draw_${uri.toString().hashCode()}_${currentPage}",
+                                                "draw_${documentStorageKey(uri.toString())}_${currentPage}",
                                                 encodeStrokes(updated)
                                             ).apply()
                                         }
@@ -1032,6 +1032,84 @@ private fun PdfFreedomApp() {
                         }
                     }
 
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(26.dp),
+                        colors = androidx.compose.material3.CardDefaults.cardColors(
+                            containerColor = Color.White.copy(alpha = 0.94f)
+                        ),
+                        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 3.dp)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                if (english) "Quick edit tools" else "Instrumente rapide",
+                                color = Color(0xFF073A40),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        drawingEnabled = !drawingEnabled
+                                        if (drawingEnabled) highlightingEnabled = false
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(18.dp),
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                        containerColor = if (drawingEnabled) Color(0xFF087F8C) else Color(0xFFE7F3F3),
+                                        contentColor = if (drawingEnabled) Color.White else Color(0xFF16484D)
+                                    )
+                                ) { Text(if (drawingEnabled) (if (english) "Drawing on" else "Desen activ") else (if (english) "Draw" else "Desenează")) }
+                                Button(
+                                    onClick = {
+                                        highlightingEnabled = !highlightingEnabled
+                                        if (highlightingEnabled) drawingEnabled = false
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(18.dp),
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                        containerColor = if (highlightingEnabled) Color(0xFF087F8C) else Color(0xFFE7F3F3),
+                                        contentColor = if (highlightingEnabled) Color.White else Color(0xFF16484D)
+                                    )
+                                ) { Text(if (highlightingEnabled) (if (english) "Marking on" else "Marcaj activ") else (if (english) "Highlight" else "Evidențiază")) }
+                            }
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        pageStrokes = pageStrokes.dropLast(1)
+                                        selectedUri?.let { uri ->
+                                            preferences.edit().putString(
+                                                "draw_${documentStorageKey(uri.toString())}_${currentPage}",
+                                                encodeStrokes(pageStrokes)
+                                            ).apply()
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = pageStrokes.isNotEmpty(),
+                                    shape = RoundedCornerShape(18.dp)
+                                ) { Text(if (english) "Undo stroke" else "Anulează linia") }
+                                OutlinedButton(
+                                    onClick = {
+                                        val uri = selectedUri ?: return@OutlinedButton
+                                        val fileName = "${uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "document"}_annotated.pdf"
+                                        exportPicker.launch(fileName)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = selectedUri != null && !loading && !searching,
+                                    shape = RoundedCornerShape(18.dp)
+                                ) { Text(if (english) "Export PDF" else "Exportă PDF") }
+                            }
+                        }
+                    }
+
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1086,7 +1164,7 @@ private fun PdfFreedomApp() {
                                 pageHighlights = pageHighlights.dropLast(1)
                                 selectedUri?.let { uri ->
                                     preferences.edit().putString(
-                                        "highlight_${uri.toString().hashCode()}_${currentPage}",
+                                        "highlight_${documentStorageKey(uri.toString())}_${currentPage}",
                                         encodeHighlights(pageHighlights)
                                     ).apply()
                                 }
@@ -1098,7 +1176,7 @@ private fun PdfFreedomApp() {
                                 pageHighlights = emptyList()
                                 selectedUri?.let { uri ->
                                     preferences.edit().remove(
-                                        "highlight_${uri.toString().hashCode()}_${currentPage}"
+                                        "highlight_${documentStorageKey(uri.toString())}_${currentPage}"
                                     ).apply()
                                 }
                             },
@@ -1118,7 +1196,7 @@ private fun PdfFreedomApp() {
                             onClick = {
                                 pageStrokes = pageStrokes.dropLast(1)
                                 selectedUri?.let { uri ->
-                                    val key = "draw_${uri.toString().hashCode()}_${currentPage}"
+                                    val key = "draw_${documentStorageKey(uri.toString())}_${currentPage}"
                                     preferences.edit().putString(key, encodeStrokes(pageStrokes)).apply()
                                 }
                             },
@@ -1128,7 +1206,7 @@ private fun PdfFreedomApp() {
                             onClick = {
                                 pageStrokes = emptyList()
                                 selectedUri?.let { uri ->
-                                    preferences.edit().remove("draw_${uri.toString().hashCode()}_${currentPage}").apply()
+                                    preferences.edit().remove("draw_${documentStorageKey(uri.toString())}_${currentPage}").apply()
                                 }
                             },
                             enabled = pageStrokes.isNotEmpty()
@@ -1195,7 +1273,7 @@ private fun PdfFreedomApp() {
                         onClick = {
                             selectedUri?.let { uri ->
                                 preferences.edit()
-                                    .putString("note_${uri.toString().hashCode()}_${currentPage}", pageNote.trim())
+                                    .putString("note_${documentStorageKey(uri.toString())}_${currentPage}", pageNote.trim())
                                     .apply()
                             }
                         },
