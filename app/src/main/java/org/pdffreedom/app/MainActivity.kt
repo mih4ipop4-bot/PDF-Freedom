@@ -116,8 +116,7 @@ private fun searchPdfText(
 private fun ocrSearchPdfText(
     context: android.content.Context,
     uri: Uri,
-    query: String,
-    onProgress: (Int, Int) -> Unit
+    query: String
 ): List<PdfSearchResult> {
     val recognizer = com.google.mlkit.vision.text.TextRecognition.getClient(
         com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS
@@ -156,7 +155,6 @@ private fun ocrSearchPdfText(
                             bitmap.recycle()
                         }
                     }
-                    onProgress(index + 1, renderer.pageCount)
                 }
                 return results
             }
@@ -510,11 +508,7 @@ private fun PdfFreedomApp() {
                                             runCatching {
                                                 val embeddedTextResults = searchPdfText(context, uri, query)
                                                 if (embeddedTextResults.isNotEmpty()) embeddedTextResults
-                                                else ocrSearchPdfText(context, uri, query) { done, total ->
-                                                    withContext(Dispatchers.Main) {
-                                                        errorMessage = if (english) "OCR: page $done of $total" else "OCR: pagina $done din $total"
-                                                    }
-                                                }
+                                                else ocrSearchPdfText(context, uri, query)
                                             }
                                         }
                                         result.onSuccess {
