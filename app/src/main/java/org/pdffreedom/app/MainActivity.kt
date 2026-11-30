@@ -18,6 +18,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -40,6 +42,9 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material3.Button
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -534,6 +539,7 @@ private fun PdfFreedomApp() {
     var drawingWidth by remember { mutableFloatStateOf(3f) }
     var exportStatus by remember { mutableStateOf<String?>(null) }
     var bookView by remember { mutableStateOf(false) }
+    var fullScreenReader by remember { mutableStateOf(false) }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
     val preferences = remember { context.getSharedPreferences("pdf_freedom_reader", android.content.Context.MODE_PRIVATE) }
@@ -681,7 +687,20 @@ private fun PdfFreedomApp() {
         zoom = (zoom * zoomChange).coerceIn(1f, 5f)
     }
 
-    MaterialTheme {
+    MaterialTheme(
+        colorScheme = androidx.compose.material3.lightColorScheme(
+            primary = Color(0xFF7053A4),
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFE9DDFB),
+            onPrimaryContainer = Color(0xFF281746),
+            secondary = Color(0xFF8A72B2),
+            background = Color(0xFFFFF9FF),
+            surface = Color(0xFFFFF9FF),
+            surfaceVariant = Color(0xFFF0EAF4),
+            onSurface = Color(0xFF211D25),
+            onSurfaceVariant = Color(0xFF625B68)
+        )
+    ) {
         Scaffold(topBar = {
             TopAppBar(title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -834,6 +853,13 @@ private fun PdfFreedomApp() {
                                 )
                             }
                         }
+                    }
+                    OutlinedButton(
+                        onClick = { fullScreenReader = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(28.dp)
+                    ) {
+                        Text(if (english) "Open full screen reader" else "Deschide cititorul pe tot ecranul")
                     }
 
                     if (bookView) {
@@ -1193,6 +1219,125 @@ private fun PdfFreedomApp() {
                         }
                     }
                     Spacer(Modifier.height(8.dp))
+                }
+            }
+        }
+    }
+
+    if (fullScreenReader && preview != null) {
+        Dialog(
+            onDismissRequest = { fullScreenReader = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(
+                Modifier.fillMaxSize().background(Color(0xFF111017)).padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(30.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(30.dp))
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(
+                            if (english) "PDF FREEDOM · READER" else "PDF FREEDOM · CITITOR",
+                            color = Color.White.copy(alpha = 0.72f),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            if (english) "Page ${currentPage + 1} of $pageCount" else "Pagina ${currentPage + 1} din $pageCount",
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { fullScreenReader = false },
+                        shape = RoundedCornerShape(24.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
+                    ) {
+                        Text(if (english) "Done" else "Gata", color = Color.White)
+                    }
+                }
+
+                Box(
+                    Modifier.weight(1f).fillMaxWidth()
+                        .background(Color(0xFF191720), RoundedCornerShape(24.dp))
+                        .clipToBounds()
+                        .transformable(state = zoomState),
+                    contentAlignment = Alignment.Center
+                ) {
+                    preview?.let { pageBitmap ->
+                        Image(
+                            bitmap = pageBitmap.asImageBitmap(),
+                            contentDescription = if (english) "Full screen PDF page" else "Pagină PDF pe tot ecranul",
+                            modifier = Modifier.fillMaxSize().graphicsLayer {
+                                scaleX = zoom
+                                scaleY = zoom
+                            },
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                    if (highlightingEnabled || pageHighlights.isNotEmpty()) {
+                        PdfHighlightOverlay(
+                            highlights = pageHighlights,
+                            enabled = highlightingEnabled,
+                            onHighlightsChanged = { updated ->
+                                pageHighlights = updated
+                                selectedUri?.let { uri ->
+                                    preferences.edit().putString(
+                                        "highlight_${documentStorageKey(uri.toString())}_${currentPage}",
+                                        encodeHighlights(updated)
+                                    ).apply()
+                                }
+                            }
+                        )
+                    }
+                    if (drawingEnabled || pageStrokes.isNotEmpty()) {
+                        PdfDrawingOverlay(
+                            strokes = pageStrokes,
+                            enabled = drawingEnabled,
+                            selectedColorArgb = drawingColor,
+                            selectedWidthDp = drawingWidth,
+                            onStrokesChanged = { updated ->
+                                pageStrokes = updated
+                                selectedUri?.let { uri ->
+                                    preferences.edit().putString(
+                                        "draw_${documentStorageKey(uri.toString())}_${currentPage}",
+                                        encodeStrokes(updated)
+                                    ).apply()
+                                }
+                            }
+                        )
+                    }
+                }
+
+                Row(
+                    Modifier.fillMaxWidth()
+                        .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(32.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(32.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { selectedUri?.let { if (currentPage > 0) loadPage(it, currentPage - 1) } },
+                        enabled = currentPage > 0 && !loading,
+                        shape = RoundedCornerShape(24.dp)
+                    ) { Text(if (english) "Previous" else "Înapoi", color = Color.White) }
+                    Text("${(zoom * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.Medium)
+                    OutlinedButton(
+                        onClick = { zoom = 1f },
+                        shape = RoundedCornerShape(24.dp)
+                    ) { Text(if (english) "Fit page" else "Încadrează", color = Color.White) }
+                    OutlinedButton(
+                        onClick = { selectedUri?.let { if (currentPage < pageCount - 1) loadPage(it, currentPage + 1) } },
+                        enabled = currentPage < pageCount - 1 && !loading,
+                        shape = RoundedCornerShape(24.dp)
+                    ) { Text(if (english) "Next" else "Înainte", color = Color.White) }
                 }
             }
         }
