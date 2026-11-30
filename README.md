@@ -6,7 +6,7 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 
 ## Current status
 
-**Early development — not production-ready.** The app currently includes PDF picking, page rendering, previous/next page navigation, pinch-to-zoom, a book-style page transition, persistent page bookmarks, last-reading-position restoration, a scrollable page-thumbnail strip, text search, an on-device OCR fallback for scanned pages, persistent per-page reading notes, and freehand drawing overlays saved per page with single-stroke undo, clear-all, four pen colors, three thickness settings, saved translucent area highlights, and export of drawings, highlights, plus page notes into a separate annotated PDF copy. Initial unit tests now cover annotation persistence codecs, including invalid and reversed highlight geometry. The project has not yet been verified with a successful Android build or device test. Further editing tools, text highlighting, signatures, page operations, security features, and automated tests remain planned.
+**Early development — not production-ready.** The latest GitHub Actions run successfully completed the unit tests and debug APK build. This confirms CI compilation and the current unit-test suite, but the app has not yet been validated on a physical Android device. The app currently includes PDF picking, page rendering, previous/next page navigation, pinch-to-zoom, a book-style page transition, persistent page bookmarks, last-reading-position restoration, a scrollable page-thumbnail strip, text search, an on-device OCR fallback for scanned pages, persistent per-page reading notes, and freehand drawing overlays saved per page with single-stroke undo, clear-all, four pen colors, three thickness settings, saved translucent area highlights, and export of drawings, highlights, plus page notes into a separate annotated PDF copy. Unit tests cover annotation persistence codecs, including invalid and reversed highlight geometry. Further editing tools, precise text selection/highlighting, signatures, page operations, security features, and broader automated tests remain planned.
 
 ## Implemented
 
@@ -30,6 +30,7 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 
 - Improve OCR language selection and progress reporting
 - Expand automated export tests to verify vector drawings, highlight annotations, and page-note annotations
+- Add physical-device validation across Android versions and document providers
 - Add automated tests for PDF rendering, search, OCR, and bookmarks
 - More realistic page-curl animation with a curved paper edge
 - Select individual text spans for precise text highlighting and richer PDF annotation editing
@@ -47,7 +48,7 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 
 ## Build
 
-Open the project in Android Studio with JDK 17 and Android SDK 35 installed, then sync Gradle and run the `app` configuration. Build instructions will be refined as the project matures.
+Open the project in Android Studio with JDK 17 and Android SDK 35 installed, sync Gradle, then run the `app` configuration. GitHub Actions also runs unit tests and builds a debug APK on pushes and pull requests to `main`; the APK is uploaded as a workflow artifact for 14 days.
 
 ## Contributing
 
