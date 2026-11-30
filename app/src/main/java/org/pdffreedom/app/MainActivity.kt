@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -105,6 +106,24 @@ private fun PdfFreedomApp() {
     var bookView by remember { mutableStateOf(false) }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
+    val preferences = remember { context.getSharedPreferences("pdf_freedom_reader", android.content.Context.MODE_PRIVATE) }
+
+    fun bookmarkKey(uri: Uri): String = "bookmarks_" + uri.toString().hashCode()
+
+    fun restoreBookmarks(uri: Uri) {
+        bookmarks.clear()
+        preferences.getStringSet(bookmarkKey(uri), emptySet())
+            ?.mapNotNull { it.toIntOrNull() }
+            ?.filter { it >= 0 }
+            ?.sorted()
+            ?.let { bookmarks.addAll(it) }
+    }
+
+    fun persistBookmarks(uri: Uri) {
+        preferences.edit()
+            .putStringSet(bookmarkKey(uri), bookmarks.map { it.toString() }.toSet())
+            .apply()
+    }
 
     fun loadPage(uri: Uri, pageIndex: Int) {
         turnDirection = if (pageIndex >= currentPage) 1 else -1
@@ -120,6 +139,10 @@ private fun PdfFreedomApp() {
                 pageCount = rendered.pageCount
                 currentPage = pageIndex
                 zoom = 1f
+                preferences.edit()
+                    .putString("last_opened_uri", uri.toString())
+                    .putInt("last_opened_page", pageIndex)
+                    .apply()
             }.onFailure {
                 errorMessage = if (english) "Could not render this PDF page." else "Nu s-a putut reda această pagină PDF."
             }
@@ -135,8 +158,30 @@ private fun PdfFreedomApp() {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
-            bookmarks.clear()
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            restoreBookmarks(uri)
             loadPage(uri, 0)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val savedUri = preferences.getString("last_opened_uri", null)?.let(Uri::parse)
+        if (savedUri != null) {
+            val hasPermission = runCatching {
+                context.contentResolver.persistedUriPermissions.any {
+                    it.uri == savedUri && it.isReadPermission
+                }
+            }.getOrDefault(false)
+            if (hasPermission) {
+                restoreBookmarks(savedUri)
+                val savedPage = preferences.getInt("last_opened_page", 0).coerceAtLeast(0)
+                loadPage(savedUri, savedPage)
+            }
         }
     }
 
@@ -303,8 +348,11 @@ private fun PdfFreedomApp() {
                         val isBookmarked = currentPage in bookmarks
                         OutlinedButton(
                             onClick = {
-                                if (isBookmarked) bookmarks.remove(currentPage)
-                                else bookmarks.add(currentPage)
+                                selectedUri?.let { uri ->
+                                    if (isBookmarked) bookmarks.remove(currentPage)
+                                    else bookmarks.add(currentPage)
+                                    persistBookmarks(uri)
+                                }
                             },
                             modifier = Modifier.weight(1f)
                         ) {
