@@ -113,6 +113,59 @@ private fun searchPdfText(
     }
 }
 
+private fun ocrSearchPdfText(
+    context: android.content.Context,
+    uri: Uri,
+    query: String,
+    onProgress: (Int, Int) -> Unit
+): List<PdfSearchResult> {
+    val recognizer = com.google.mlkit.vision.text.TextRecognition.getClient(
+        com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS
+    )
+    val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
+        ?: throw IllegalStateException("Unable to open PDF")
+    try {
+        descriptor.use { pfd ->
+            PdfRenderer(pfd).use { renderer ->
+                val results = mutableListOf<PdfSearchResult>()
+                for (index in 0 until renderer.pageCount) {
+                    renderer.openPage(index).use { page ->
+                        val scale = minOf(1f, 1600f / maxOf(page.width, page.height))
+                        val bitmap = Bitmap.createBitmap(
+                            (page.width * scale).toInt().coerceAtLeast(1),
+                            (page.height * scale).toInt().coerceAtLeast(1),
+                            Bitmap.Config.ARGB_8888
+                        )
+                        try {
+                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            val image = com.google.mlkit.vision.common.InputImage.fromBitmap(bitmap, 0)
+                            val recognized = com.google.android.gms.tasks.Tasks.await(recognizer.process(image))
+                            val fullText = recognized.text
+                            if (fullText.contains(query, ignoreCase = true)) {
+                                val line = fullText.lineSequence()
+                                    .firstOrNull { it.contains(query, ignoreCase = true) }
+                                    ?.trim().orEmpty()
+                                results.add(
+                                    PdfSearchResult(
+                                        index,
+                                        if (line.length > 120) line.take(117) + "…" else line
+                                    )
+                                )
+                            }
+                        } finally {
+                            bitmap.recycle()
+                        }
+                    }
+                    onProgress(index + 1, renderer.pageCount)
+                }
+                return results
+            }
+        }
+    } finally {
+        recognizer.close()
+    }
+}
+
 private fun renderPdfPage(context: android.content.Context, uri: Uri, pageIndex: Int): RenderedPage {
     val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
         ?: throw IllegalStateException("Unable to open PDF")
@@ -454,16 +507,26 @@ private fun PdfFreedomApp() {
                                     searchResults = emptyList()
                                     scope.launch {
                                         val result = withContext(Dispatchers.IO) {
-                                            runCatching { searchPdfText(context, uri, query) }
-                                        }
-                                        result.onSuccess { searchResults = it }
-                                            .onFailure {
-                                                errorMessage = if (english) {
-                                                    "Text search failed. This PDF may contain scanned images only."
-                                                } else {
-                                                    "Căutarea a eșuat. Este posibil ca PDF-ul să conțină doar pagini scanate."
+                                            runCatching {
+                                                val embeddedTextResults = searchPdfText(context, uri, query)
+                                                if (embeddedTextResults.isNotEmpty()) embeddedTextResults
+                                                else ocrSearchPdfText(context, uri, query) { done, total ->
+                                                    withContext(Dispatchers.Main) {
+                                                        errorMessage = if (english) "OCR: page $done of $total" else "OCR: pagina $done din $total"
+                                                    }
                                                 }
                                             }
+                                        }
+                                        result.onSuccess {
+                                            searchResults = it
+                                            errorMessage = if (it.isEmpty()) {
+                                                if (english) "No matches found, including scanned-page OCR."
+                                                else "Nu am găsit potriviri, nici în paginile scanate."
+                                            } else null
+                                        }.onFailure {
+                                            errorMessage = if (english) "Search/OCR failed. Try another PDF."
+                                            else "Căutarea/OCR a eșuat. Încearcă alt fișier PDF."
+                                        }
                                         searching = false
                                     }
                                 }
