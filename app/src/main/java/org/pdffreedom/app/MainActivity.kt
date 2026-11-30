@@ -63,11 +63,11 @@ private fun PdfFreedomApp() {
     var english by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     var pages by remember { mutableStateOf(0) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
-            error = null
+            errorMessage = null
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
                     runCatching {
@@ -86,7 +86,7 @@ private fun PdfFreedomApp() {
                     }
                 }
                 result.onSuccess { (bitmap, count) -> preview = bitmap; pages = count }
-                    .onFailure { preview = null; error = if (english) "Could not preview this PDF." else "Nu s-a putut previzualiza acest PDF." }
+                    .onFailure { preview = null; errorMessage = if (english) "Could not preview this PDF." else "Nu s-a putut previzualiza acest PDF." }
             }
         }
     }
@@ -122,7 +122,7 @@ private fun PdfFreedomApp() {
                         }
                     }
                 }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 preview?.let { bitmap ->
                     Text(if (english) "Preview · $pages pages" else "Previzualizare · $pages pagini", fontWeight = FontWeight.SemiBold)
                     Card(Modifier.fillMaxWidth()) {
