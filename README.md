@@ -6,7 +6,7 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 
 ## Current status
 
-**Early development — not production-ready.** The app currently includes PDF picking, page rendering, previous/next page navigation, pinch-to-zoom, a book-style page transition, persistent page bookmarks, last-reading-position restoration, a scrollable page-thumbnail strip, text search, an on-device OCR fallback for scanned pages, persistent per-page reading notes, and freehand drawing overlays saved per page with single-stroke undo, clear-all, four pen colors, three thickness settings, and saved translucent area highlights, and export of drawings, highlights, plus page notes into a separate annotated PDF copy. The project has not yet been verified with a successful Android build or device test. Further editing tools, text highlighting, signatures, page operations, security features, and automated tests remain planned.
+**Early development — not production-ready.** The app currently includes PDF picking, page rendering, previous/next page navigation, pinch-to-zoom, a book-style page transition, persistent page bookmarks, last-reading-position restoration, a scrollable page-thumbnail strip, text search, an on-device OCR fallback for scanned pages, persistent per-page reading notes, and freehand drawing overlays saved per page with single-stroke undo, clear-all, four pen colors, three thickness settings, saved translucent area highlights, and export of drawings, highlights, plus page notes into a separate annotated PDF copy. Initial unit tests now cover annotation persistence codecs. The project has not yet been verified with a successful Android build or device test. Further editing tools, text highlighting, signatures, page operations, security features, and automated tests remain planned.
 
 ## Implemented
 
@@ -29,8 +29,8 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 ## Planned features
 
 - Improve OCR language selection and progress reporting
-- Add automated export tests for vector drawings and page-note annotations
-- Add automated tests for PDF rendering, search, and bookmarks
+- Expand automated export tests to verify vector drawings, highlight annotations, and page-note annotations
+- Add automated tests for PDF rendering, search, OCR, and bookmarks
 - More realistic page-curl animation with a curved paper edge
 - Select individual text spans for precise text highlighting and richer PDF annotation editing
 - Editing workflows: add text and images, rearrange and remove pages
