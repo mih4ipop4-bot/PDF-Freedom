@@ -1,7 +1,6 @@
 package org.pdffreedom.app
 
 import androidx.compose.ui.geometry.Offset
-import android.net.Uri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,8 +8,8 @@ import org.junit.Test
 class AnnotationCodecTest {
     @Test
     fun documentStorageKeysAreStableAndAvoidCommonHashCollisions() {
-        val first = Uri.parse("content://provider/document/Aa")
-        val second = Uri.parse("content://provider/document/BB")
+        val first = "content://provider/document/Aa"
+        val second = "content://provider/document/BB"
 
         assertEquals(documentStorageKey(first), documentStorageKey(first))
         assertTrue(documentStorageKey(first) != documentStorageKey(second))
