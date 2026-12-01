@@ -196,4 +196,22 @@ class AnnotationCodecTest {
         assertEquals(listOf(PageTextBox("Out of bounds", 0f, 1f)), decoded)
         assertTrue(decodePageTextBoxes("broken|0.1,NaN,not-base64").isEmpty())
     }
+    @Test
+    fun pageSignaturesRoundTripUnicodeAndCoordinates() {
+        val original = listOf(
+            PageSignature("Ștefan Popescu", 0.12f, 0.72f),
+            PageSignature("Ana | Ionescu", 0.4f, 0.6f)
+        )
+
+        assertEquals(original, decodePageSignatures(encodePageSignatures(original)))
+    }
+
+    @Test
+    fun pageSignatureDecoderRejectsBlankOversizedAndMalformedValues() {
+        val valid = encodePageSignatures(listOf(PageSignature("Semnătură", -1f, 2f)))
+        assertEquals(listOf(PageSignature("Semnătură", 0f, 1f)), decodePageSignatures(valid))
+        assertTrue(decodePageSignatures(encodePageSignatures(listOf(PageSignature(" ", 0.1f, 0.2f)))).isEmpty())
+        assertTrue(decodePageSignatures("broken|0.1,0.2,not-base64").isEmpty())
+        assertTrue(decodePageSignatures(encodePageSignatures(listOf(PageSignature("x".repeat(121), 0.1f, 0.2f)))).isEmpty())
+    }
 }
