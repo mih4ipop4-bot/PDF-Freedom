@@ -19,7 +19,7 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 ### 1. Editare PDF și organizarea paginilor
 - [ ] Editare directă a textului și imaginilor existente, păstrând formatarea cât permite formatul PDF.
-- [ ] Inserare, înlocuire și redimensionare imagini.
+- [~] Inserare imagine: adăugată pe pagina curentă, centrată și scalată automat pentru a încăpea în 40% din dimensiunile paginii; export într-o copie. Înlocuirea imaginilor existente și poziționarea/redimensionarea manuală rămân de implementat.
 - [~] Rotire pagina curentă: implementată ca export al unei copii PDF în care pagina selectată este rotită cu 90°; CI a trecut, testarea pe dispozitiv și testele funcționale dedicate rămân de făcut.
 - [~] Ștergere și reordonare pagini: adăugate în meniul fullscreen ca exporturi într-o copie nouă; build-ul și testele unitare CI au trecut în run `46595351074` pe un commit ulterior care conținea aceleași modificări; testarea funcțională pe PDF-uri și pe dispozitiv rămâne necesară.
 - [~] Extragere pagina curentă într-un PDF separat: implementată; build-ul și testele unitare CI au trecut în run `46595351074`; testarea funcțională și pe dispozitiv rămâne necesară.
@@ -74,9 +74,9 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 - **Etapa activă:** Etapa 1 — Editare PDF și organizarea paginilor.
 - **Status:** În lucru — a început implementarea operațiilor de organizare a paginilor.
-- **Ultima bază de cod:** commit `862a585975461f6dec441eb37ea61c92b5a96b5c` (teste unitare pentru împărțirea PDF; include funcția de împărțire și operațiile de organizare).
-- **Ultima verificare:** runul CI `46595351074` a trecut cu succes pentru testele unitare, build-ul APK și încărcarea artifactului, pe commitul `c3176a17a250a062cbd51cc566a426e9987f2699`, care conținea ștergere/reordonare, extragere și îmbinare. CI pentru codul și testele noi de split este în curs de declanșare; testarea pe dispozitiv fizic rămâne neefectuată.
-- **Următorul pas:** verificarea CI a împărțirii PDF; apoi continuarea editării PDF cu inserare/înlocuire/redimensionare de imagini.
+- **Ultima bază de cod:** commit `d07d0e52da13b21e58c59a2d74cc67a00e3f1501` (inserare imagine pe pagina curentă; include split și testele pentru intervalele de pagini).
+- **Ultima verificare:** runul `46596172245` a trecut pentru split, dar înainte de testele unitare noi; runul `46596325272` verifică commitul `862a585975461f6dec441eb37ea61c92b5a96b5c`. CI pentru inserarea imaginii este în așteptare. Testarea pe dispozitiv fizic nu a fost făcută.
+- **Următorul pas:** verificarea CI pentru testele split și inserarea imaginii; apoi extinderea instrumentului de imagini cu poziționare/redimensionare și înlocuire.
 
 ## Jurnal de progres
 
@@ -90,4 +90,5 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - Etapa 1: adăugată îmbinarea a două sau mai multe PDF-uri selectate prin selectorul de documente Android; rezultatul este salvat ca fișier nou. Commit: `778f1feff20adebc1d07c4a8d581a89dadf6522f`. CI ulterior a trecut în run `46595351074` (teste unitare, build APK, upload artifact).
 - Etapa 1: adăugată împărțirea PDF-ului în două documente: paginile de la început până la pagina curentă și paginile rămase; sunt cerute două locații de salvare, originalul rămâne nemodificat. Commit: `0316b4a6b39cbbe5abf17c085de00749b7f5eac2`.
 - Teste: extrasă funcția pură `splitPageRanges` și adăugate teste pentru ordinea paginilor, împărțirea după prima/penultima pagină și respingerea limitelor invalide. Commit final teste: `862a585975461f6dec441eb37ea61c92b5a96b5c`. CI în așteptare.
+- Etapa 1: adăugată inserarea unei imagini alese din selectorul Android pe pagina curentă; imaginea este centrată, păstrează proporțiile și este scalată automat, iar PDF-ul original nu este modificat. Commit: `d07d0e52da13b21e58c59a2d74cc67a00e3f1501`. CI în așteptare.
 - Infrastructură: dezactivată anularea automată a rulărilor CI concurente (`cancel-in-progress: false`), deoarece commiturile succesive de cod și jurnal anulau testarea build-ului anterior. Commit: `522a240b8362e8515cb2e681fd649292055ab02d`.
