@@ -31,7 +31,7 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 ### 2. Adnotări profesionale și semnături desenate
 - [~] Subliniere și tăiere cu linie: instrumente de trasare a unei linii drepte peste text; sublinierea este albastră, tăierea cu linie este roșie. Se exportă ca trasee vectoriale în PDF; CI a trecut în runul `46631714179`. Încă nu sunt adnotări PDF semantice de tip Underline/StrikeOut.
 - [~] Notițe lipicioase: editor rapid din meniul fullscreen, text salvat per pagină și exportat ca adnotare PDF de tip Text; CI a trecut în runul `46631714179`. Casetele text libere rămân de implementat.
-- [ ] Ștampile.
+- [~] Ștampile PDF standard: adăugate în meniul fullscreen ștampilele Approved, Draft și Confidential; sunt salvate per pagină și exportate ca adnotări PDF Rubber Stamp. Codec-ul are teste unitare; CI a trecut în runul `46632503095`.
 - [ ] Desen cu stylus/deget și instrumente de adnotare coerente.
 - [ ] Semnătură desenată sau tipărită.
 - [ ] Salvare și export corect al adnotărilor.
@@ -74,10 +74,10 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 ## Stare curentă
 
 - **Etapa activă:** Etapele 1, 2 și 3 — editare/organizare PDF, adnotări și căutare OCR în română.
-- **Status:** În lucru — căutarea românească, instrumentele de linie dreaptă și editorul de notițe lipicioase au trecut testele unitare și build-ul APK în runul `46631714179`.
-- **Ultima bază de cod:** commit `8dc829aaa3a6018f2f066396371a96ca1493cc32` (corecție apel overlay și editor notiță lipicioasă).
-- **Ultima verificare:** runul `46631714179` a trecut testele unitare, build-ul `assembleDebug` și upload-ul APK pentru editorul de notițe lipicioase și corecția instrumentelor de linie. Commitul `b4cb13a6b0aae6e98cd5860da2cbe3a6f6d3e8b0` a trecut separat aceiași pași în runul `46631516414`. Nu există testare pe dispozitiv fizic.
-- **Următorul pas:** adăugarea ștampilelor PDF și a casetelor text, apoi teste de integrare pe PDF-uri de probă.
+- **Status:** În lucru — căutarea românească, instrumentele de linie dreaptă, editorul de notițe lipicioase și ștampilele PDF au trecut testele unitare și build-ul APK în runurile `46631714179` și `46632503095`.
+- **Ultima bază de cod:** commit `928290a023cedaeed48b70c6d10dae691917eee2` (ștampile PDF standard Approved/Draft/Confidential).
+- **Ultima verificare:** runul `46632503095` a trecut testele unitare (inclusiv codec-ul ștampilelor), build-ul `assembleDebug` și upload-ul APK pentru ștampilele PDF. Runul `46631714179` a trecut aceiași pași pentru notițele lipicioase; runul `46631516414` a validat instrumentele de linie. Nu există testare pe dispozitiv fizic.
+- **Următorul pas:** casete text libere cu poziționare pe pagină, apoi teste PDF end-to-end pentru notițe, ștampile și adnotări.
 
 ## Jurnal de progres
 
@@ -104,3 +104,5 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 - Corecție build: CI a identificat un al doilea apel `PdfDrawingOverlay` din modul standard fără noul parametru `straightLine`. Apelul a fost actualizat; commit `b4cb13a6b0aae6e98cd5860da2cbe3a6f6d3e8b0`, CI run `46631516414` a trecut testele unitare, build-ul APK și upload-ul artifact.
 - Etapa 2: adăugat editorul de notițe lipicioase în meniul fullscreen. Notița este salvată pentru pagina curentă și reutilizează exportul existent ca adnotare PDF de tip Text. Commit `8dc829aaa3a6018f2f066396371a96ca1493cc32`; CI run `46631714179` a trecut testele unitare, build-ul APK și upload-ul artifact.
+
+- Etapa 2: adăugate ștampile PDF standard Approved, Draft și Confidential. Se memorează separat pentru fiecare pagină și se exportă ca adnotări Rubber Stamp. Adăugate teste unitare pentru codec și filtrarea numelor suportate. Un prim CI a identificat numele greșit al clasei PDFBox (`PDAnnotationStamp`); corectat la `PDAnnotationRubberStamp`. Commit corectat `928290a023cedaeed48b70c6d10dae691917eee2`; CI run `46632503095` a trecut testele unitare, build-ul APK și upload-ul artifact.
