@@ -184,6 +184,69 @@ internal fun imagePositionWithinPage(
         (pageOriginY + (pageHeight - imageHeight) * verticalPosition)
 }
 
+private fun pageImageResourceNames(
+    page: com.tom_roush.pdfbox.pdmodel.PDPage
+): List<com.tom_roush.pdfbox.cos.COSName> {
+    val resources = page.resources ?: return emptyList()
+    return resources.xObjectNames.filter { name ->
+        resources.getXObject(name) is com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+    }.toList()
+}
+
+internal fun checkedImageResourceIndex(imageCount: Int, selectedIndex: Int): Int {
+    require(imageCount > 0) { "No replaceable images found on this page" }
+    require(selectedIndex in 0 until imageCount) { "Image selection is out of range" }
+    return selectedIndex
+}
+
+private fun countReplaceablePageImages(
+    context: android.content.Context,
+    sourcePdfUri: Uri,
+    pageIndex: Int
+): Int {
+    com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+    val input = context.contentResolver.openInputStream(sourcePdfUri)
+        ?: throw IllegalStateException("Unable to open source PDF")
+    return input.use { stream ->
+        com.tom_roush.pdfbox.pdmodel.PDDocument.load(stream).use { document ->
+            require(pageIndex in 0 until document.numberOfPages) { "Page is out of range" }
+            pageImageResourceNames(document.getPage(pageIndex)).size
+        }
+    }
+}
+
+private fun replaceImageOnPdfPage(
+    context: android.content.Context,
+    sourcePdfUri: Uri,
+    replacementImageUri: Uri,
+    destinationUri: Uri,
+    pageIndex: Int,
+    imageIndex: Int
+) {
+    com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+    val imageBytes = context.contentResolver.openInputStream(replacementImageUri)?.use { it.readBytes() }
+        ?: throw IllegalStateException("Unable to read replacement image")
+    require(imageBytes.isNotEmpty()) { "Replacement image is empty" }
+    val input = context.contentResolver.openInputStream(sourcePdfUri)
+        ?: throw IllegalStateException("Unable to open source PDF")
+    input.use { stream ->
+        com.tom_roush.pdfbox.pdmodel.PDDocument.load(stream).use { document ->
+            require(pageIndex in 0 until document.numberOfPages) { "Page is out of range" }
+            val page = document.getPage(pageIndex)
+            val resources = page.resources
+                ?: throw IllegalStateException("Page has no image resources")
+            val imageNames = pageImageResourceNames(page)
+            val selectedIndex = checkedImageResourceIndex(imageNames.size, imageIndex)
+            val replacement = com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+                .createFromByteArray(document, imageBytes, "replacement-image")
+            resources.put(imageNames[selectedIndex], replacement)
+            val output = context.contentResolver.openOutputStream(destinationUri, "w")
+                ?: throw IllegalStateException("Unable to create destination PDF")
+            output.use { document.save(it) }
+        }
+    }
+}
+
 private fun insertImageIntoPdfPage(
     context: android.content.Context,
     sourcePdfUri: Uri,
@@ -787,6 +850,12 @@ private fun PdfFreedomApp() {
     var imageScalePercent by remember { mutableFloatStateOf(40f) }
     var imageHorizontalPosition by remember { mutableFloatStateOf(0.5f) }
     var imageVerticalPosition by remember { mutableFloatStateOf(0.5f) }
+    var replaceImageSourceUri by remember { mutableStateOf<Uri?>(null) }
+    var replaceImageSelectedUri by remember { mutableStateOf<Uri?>(null) }
+    var replaceImagePageIndex by remember { mutableIntStateOf(0) }
+    var replaceImageCount by remember { mutableIntStateOf(0) }
+    var replaceImageIndex by remember { mutableIntStateOf(0) }
+    var replaceImageDialogVisible by remember { mutableStateOf(false) }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
     val preferences = remember { context.getSharedPreferences("pdf_freedom_reader", android.content.Context.MODE_PRIVATE) }
@@ -880,6 +949,66 @@ private fun PdfFreedomApp() {
                     if (english) "Updated PDF copy saved." else "Copia PDF actualizată a fost salvată."
                 } else {
                     if (english) "Page operation failed. The original PDF was not changed." else "Operația asupra paginii a eșuat. PDF-ul original nu a fost modificat."
+                }
+            }
+        }
+    }
+
+    val replaceImageSavePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { destinationUri: Uri? ->
+        val pdfUri = replaceImageSourceUri
+        val imageUri = replaceImageSelectedUri
+        val pageIndex = replaceImagePageIndex
+        val imageIndex = replaceImageIndex
+        if (destinationUri != null && pdfUri != null && imageUri != null) {
+            exportStatus = if (english) "Replacing image…" else "Se înlocuiește imaginea…"
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        replaceImageOnPdfPage(context, pdfUri, imageUri, destinationUri, pageIndex, imageIndex)
+                    }
+                }
+                exportStatus = if (result.isSuccess) {
+                    if (english) "PDF copy with replaced image saved." else "Copia PDF cu imaginea înlocuită a fost salvată."
+                } else {
+                    if (english) "Image replacement failed." else "Înlocuirea imaginii a eșuat."
+                }
+                replaceImageSourceUri = null
+                replaceImageSelectedUri = null
+            }
+        } else {
+            replaceImageSourceUri = null
+            replaceImageSelectedUri = null
+        }
+    }
+
+    val replaceImagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { imageUri: Uri? ->
+        val pdfUri = selectedUri
+        if (imageUri != null && pdfUri != null) {
+            replaceImageSourceUri = pdfUri
+            replaceImageSelectedUri = imageUri
+            replaceImagePageIndex = currentPage
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { countReplaceablePageImages(context, pdfUri, currentPage) }
+                }
+                result.onSuccess { count ->
+                    replaceImageCount = count
+                    replaceImageIndex = 0
+                    if (count > 0) {
+                        replaceImageDialogVisible = true
+                    } else {
+                        exportStatus = if (english) "No directly embedded images found on this page." else "Nu există imagini încorporate direct pe această pagină."
+                        replaceImageSourceUri = null
+                        replaceImageSelectedUri = null
+                    }
+                }.onFailure {
+                    exportStatus = if (english) "Could not inspect page images." else "Nu s-au putut identifica imaginile paginii."
+                    replaceImageSourceUri = null
+                    replaceImageSelectedUri = null
                 }
             }
         }
@@ -1770,6 +1899,55 @@ private fun PdfFreedomApp() {
         }
     }
 
+    if (replaceImageDialogVisible) {
+        Dialog(
+            onDismissRequest = {
+                replaceImageDialogVisible = false
+                replaceImageSourceUri = null
+                replaceImageSelectedUri = null
+            }
+        ) {
+            Card(shape = RoundedCornerShape(24.dp)) {
+                Column(
+                    Modifier.padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(if (english) "Choose image to replace" else "Alege imaginea de înlocuit", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        if (english) "Found ${replaceImageCount} directly embedded images. Select image ${replaceImageIndex + 1}."
+                        else "Au fost găsite ${replaceImageCount} imagini încorporate direct. Selectează imaginea ${replaceImageIndex + 1}."
+                    )
+                    if (replaceImageCount > 1) {
+                        androidx.compose.material3.Slider(
+                            value = replaceImageIndex.toFloat(),
+                            onValueChange = { replaceImageIndex = it.toInt() },
+                            valueRange = 0f..(replaceImageCount - 1).toFloat(),
+                            steps = (replaceImageCount - 2).coerceAtLeast(0)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                replaceImageDialogVisible = false
+                                replaceImageSourceUri = null
+                                replaceImageSelectedUri = null
+                            }
+                        ) { Text(if (english) "Cancel" else "Anulează") }
+                        Spacer(Modifier.weight(1f))
+                        Button(
+                            onClick = {
+                                val name = replaceImageSourceUri?.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
+                                val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
+                                replaceImageDialogVisible = false
+                                replaceImageSavePicker.launch("${base}_image_replaced.pdf")
+                            }
+                        ) { Text(if (english) "Save copy" else "Salvează copia") }
+                    }
+                }
+            }
+        }
+    }
+
     if (imageSettingsVisible) {
         Dialog(
             onDismissRequest = {
@@ -1921,6 +2099,14 @@ private fun PdfFreedomApp() {
                                 enabled = !loading,
                                 onClick = {
                                     mergeOpenPicker.launch(arrayOf("application/pdf"))
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Replace an image on current page" else "Înlocuiește o imagine de pe pagina curentă") },
+                                enabled = !loading,
+                                onClick = {
+                                    replaceImagePicker.launch(arrayOf("image/*"))
                                     fullScreenMenuExpanded = false
                                 }
                             )
