@@ -99,6 +99,28 @@ internal fun documentStorageKey(documentUri: String): String {
     return digest.joinToString("") { byte -> "%02x".format(byte) }
 }
 
+
+private fun exportPdfWithCurrentPageRotated(
+    context: android.content.Context,
+    sourceUri: Uri,
+    destinationUri: Uri,
+    pageIndex: Int
+) {
+    com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+    val input = context.contentResolver.openInputStream(sourceUri)
+        ?: throw IllegalStateException("Unable to open source PDF")
+    input.use { stream ->
+        com.tom_roush.pdfbox.pdmodel.PDDocument.load(stream).use { document ->
+            require(pageIndex in 0 until document.numberOfPages) { "Page is out of range" }
+            val page = document.getPage(pageIndex)
+            page.rotation = (page.rotation + 90) % 360
+            val output = context.contentResolver.openOutputStream(destinationUri, "w")
+                ?: throw IllegalStateException("Unable to create destination PDF")
+            output.use { document.save(it) }
+        }
+    }
+}
+
 private data class RenderedPage(val bitmap: Bitmap, val pageCount: Int)
 private data class PdfSearchResult(val pageIndex: Int, val snippet: String)
 internal data class DrawingStroke(val points: List<Offset>, val colorArgb: Int, val widthDp: Float)
@@ -595,6 +617,25 @@ private fun PdfFreedomApp() {
         val target = if (forward) bookmarks.sorted().firstOrNull { it > currentPage }
         else bookmarks.sortedDescending().firstOrNull { it < currentPage }
         if (target != null) selectedUri?.let { loadPage(it, target) }
+    }
+
+    val rotatePagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { destinationUri: Uri? ->
+        val sourceUri = selectedUri
+        if (destinationUri != null && sourceUri != null) {
+            exportStatus = if (english) "Saving rotated page copy…" else "Se salvează copia cu pagina rotită…"
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { exportPdfWithCurrentPageRotated(context, sourceUri, destinationUri, currentPage) }
+                }
+                exportStatus = if (result.isSuccess) {
+                    if (english) "Rotated-page PDF copy saved." else "Copia PDF cu pagina rotită a fost salvată."
+                } else {
+                    if (english) "Could not rotate page. The original PDF was not changed." else "Nu s-a putut roti pagina. PDF-ul original nu a fost modificat."
+                }
+            }
+        }
     }
 
     val exportPicker = rememberLauncherForActivityResult(
@@ -1417,6 +1458,15 @@ private fun PdfFreedomApp() {
                                 onClick = {
                                     highlightingEnabled = !highlightingEnabled
                                     if (highlightingEnabled) drawingEnabled = false
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Rotate current page 90° and save copy" else "Rotește pagina 90° și salvează copia") },
+                                onClick = {
+                                    val name = selectedUri?.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
+                                    val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
+                                    rotatePagePicker.launch("${base}_rotated_page_${currentPage + 1}.pdf")
                                     fullScreenMenuExpanded = false
                                 }
                             )
