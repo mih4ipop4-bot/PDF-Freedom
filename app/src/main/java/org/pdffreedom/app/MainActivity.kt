@@ -2821,7 +2821,6 @@ private fun PdfFreedomApp() {
                             )
                         }
                     }
-                }
 
                 Box(
                     Modifier.fillMaxSize()
