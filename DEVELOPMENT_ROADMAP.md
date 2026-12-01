@@ -67,6 +67,7 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - [ ] Verificare finală de stabilitate, accesibilitate și interfață.
 
 ## Cerințe de interfață și utilizare
+- [ ] Pictograma aplicației (launcher icon): identitate vizuală PDF Freedom în stil Liquid Glass, paletă turcoaz/cyan/alb; generarea variantelor adaptive Android (foreground/background și legacy) și verificarea afișării pe launcher.
 - [~] La deschiderea unui PDF, documentul intră automat în modul fullscreen.
 - [~] Meniu cu pictograma hamburger (trei linii) în colțul din dreapta sus, cu acces la instrumentele cititorului.
 - [ ] Verificare CI și testare pe dispozitiv pentru fluxul fullscreen și meniu.
@@ -145,3 +146,5 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 
 - Infrastructură CI: testul instrumentat de export PDF a fost mutat într-un job separat, cu `continue-on-error`, astfel încât pornirea instabilă a emulatorului să nu blocheze testele unitare, compilarea și publicarea APK-ului. Au fost adăugate opțiuni headless pentru emulator (`-no-window`, `swiftshader`, fără audio/boot animation) și dezactivarea animațiilor. Commit: `6882cf0595af1aacfbff8345e4840202e50456da`. Jobul emulatorului rămâne vizibil ca rezultat separat și trebuie să treacă înainte de a considera exportul PDF validat.
+
+- Cerință nouă de design: pictograma oficială PDF Freedom trebuie inclusă în livrare, în stil Liquid Glass turcoaz/cyan/alb, cu variante adaptive Android și legacy. Nu este bifată ca terminată până la integrarea resurselor și verificarea build-ului/afișării. 
