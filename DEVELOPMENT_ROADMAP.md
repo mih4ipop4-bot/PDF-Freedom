@@ -32,7 +32,7 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - [~] Subliniere și tăiere cu linie: instrumente de trasare a unei linii drepte peste text; sublinierea este albastră, tăierea cu linie este roșie. Se exportă ca trasee vectoriale în PDF; CI a trecut în runul `46631714179`. Încă nu sunt adnotări PDF semantice de tip Underline/StrikeOut.
 - [~] Notițe lipicioase: editor rapid din meniul fullscreen, text salvat per pagină și exportat ca adnotare PDF de tip Text; CI a trecut în runul `46631714179`. Casetele text libere rămân de implementat.
 - [~] Ștampile PDF standard: adăugate în meniul fullscreen ștampilele Approved, Draft și Confidential; sunt salvate per pagină și exportate ca adnotări PDF Rubber Stamp. Codec-ul are teste unitare; CI a trecut în runul `46632503095`.
-- [ ] Desen cu stylus/deget și instrumente de adnotare coerente.
+- [~] Semnătură desenată cu degetul/stylusul: zonă Canvas în dialog, desen în mai multe trasee, salvare per pagină și export în PDF ca imagine PNG. Teste codec pentru trasee separate și coordonate; CI pentru această implementare este în curs.
 - [~] Semnătură tipărită: dialog pentru nume/semnătură, salvare persistentă per pagină și export ca imagine PNG încorporată în PDF, cu aspect cursiv. Teste codec pentru Unicode, coordonate și intrări invalide adăugate; CI run `46634298631` este în curs.
 - [ ] Salvare și export corect al adnotărilor.
 
@@ -74,10 +74,10 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 ## Stare curentă
 
 - **Etapa activă:** Etapele 1, 2 și 3 — editare/organizare PDF, adnotări și căutare OCR în română.
-- **Status:** În lucru — căutarea românească, instrumentele de linie dreaptă, notițele lipicioase, ștampilele PDF și casetele text au trecut CI. Semnătura tipărită a trecut testele unitare, build-ul APK și upload-ul artifact în CI run `46634298631`.
-- **Ultima bază de cod:** commit `b20e7a634d0d3125e23eddcebd5c140f456eeb4f` (semnătură tipărită și teste codec).
+- **Status:** În lucru — căutarea românească, instrumentele de linie dreaptă, notițele lipicioase, ștampilele PDF și casetele text au trecut CI. Semnătura tipărită a trecut testele unitare, build-ul APK și upload-ul artifact în CI run `46634298631`; semnătura desenată este implementată și așteaptă validarea CI.
+- **Ultima bază de cod:** commit `4b9613d49e861ed72ff8526cb383bdf15379a6a4` (semnătură desenată și teste pentru trasee multiple).
 - **Ultima verificare:** runul `46634298631` a trecut testele unitare (inclusiv codec-ul semnăturii), build-ul `assembleDebug` și upload-ul APK. Runul `46633624355` a validat casetele text Unicode. Runul `46633302185` a validat prima versiune a casetelor text; runul `46632789246` a validat ștampilele PDF; runul `46631714179` a validat notițele lipicioase. Nu există testare pe dispozitiv fizic.
-- **Următorul pas:** teste PDF end-to-end pentru notițe, ștampile, semnături, casete text și operațiile de pagină; apoi îmbunătățirea previzualizării adnotărilor și semnăturii.
+- **Următorul pas:** confirmarea CI pentru semnătura desenată; apoi testare PDF end-to-end pentru toate adnotările și îmbunătățirea previzualizării pe pagină.
 
 ## Jurnal de progres
 
@@ -110,3 +110,5 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - Etapa 2: casete text adăugate din meniul fullscreen; textul este memorat per pagină, acceptă caractere Unicode românești și se exportă într-un PNG încorporat în PDF. Un prim CI a arătat că build-ul PDFBox Android folosit nu include `PDAnnotationFreeText`; implementarea a fost schimbată la randare raster cu Android `StaticLayout` și inserare imagine PDFBox. Dimensiunea este scalată pentru a încăpea în pagină. Teste unitare pentru codec (inclusiv text Unicode, delimitatori și coordonate invalide). Commit final `d4232b9f0c3be2caf3c79c758ff3d908a4f5649c`; CI run `46633624355` a trecut testele, build-ul APK și upload-ul artifact. Limitare: textul casetei este rasterizat și nu rămâne selectabil/căutabil.
 
 - Etapa 2: adăugată semnătură tipărită prin dialog (nume sau text de semnătură), memorare separată per pagină și export în PDF ca imagine PNG cu font cursiv. Limită: aceasta este o semnătură vizuală, nu o semnătură digitală bazată pe certificat și nu dovedește identitatea semnatarului. Teste unitare pentru codec, caractere Unicode, coordonate și intrări invalide. Commit implementare `6df7b2fec92a7e43ba313a4fab65edb5d7a6aeb0`; commit teste `b20e7a634d0d3125e23eddcebd5c140f456eeb4f`; CI run `46634298631` a trecut testele unitare, build-ul APK și upload-ul artifact.
+
+- Etapa 2: extins dialogul semnăturii pentru desen direct cu degetul sau stylusul. Traseele multiple sunt păstrate distinct (fără linii de legătură între ridicările stylusului), memorate per pagină și rasterizate în PDF la export. Teste unitare pentru persistența traseelor, separarea liniilor, coordonate și intrări invalide. Commituri: `c6045dc44896f58f0079a1a78ccdbe6292fa26bf`, `2974aa9ba5d99a6894c4af72106d3a76ca65af34`, teste `4b9613d49e861ed72ff8526cb383bdf15379a6a4`. CI run `46635021279` (implementare) și `46635116485` (teste) sunt în așteptare.
