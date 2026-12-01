@@ -34,7 +34,7 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - [~] Ștampile PDF standard: adăugate în meniul fullscreen ștampilele Approved, Draft și Confidential; sunt salvate per pagină și exportate ca adnotări PDF Rubber Stamp. Codec-ul are teste unitare; CI a trecut în runul `46632503095`.
 - [~] Semnătură desenată cu degetul/stylusul: zonă Canvas în dialog, desen în mai multe trasee, salvare per pagină și export în PDF ca imagine PNG. Teste codec pentru trasee separate și coordonate; CI pentru această implementare este în curs.
 - [~] Semnătură tipărită: dialog pentru nume/semnătură, salvare persistentă per pagină și export ca imagine PNG încorporată în PDF, cu aspect cursiv. Teste codec pentru Unicode, coordonate și intrări invalide adăugate; CI run `46634298631` este în curs.
-- [ ] Salvare și export corect al adnotărilor.
+- [~] Salvare și export al adnotărilor: desene, evidențieri, ștampile, notițe, casete text și semnături sunt persistate per pagină și incluse la export; rămân teste end-to-end cu PDF-uri de probă și verificarea rezultatului în cititoare PDF externe.
 
 ### 3. OCR în limba română
 - [~] OCR pentru documente scanate și fotografii: căutarea OCR ML Kit Latin exista deja; potrivirea căutării a fost extinsă să ignore diacriticele românești.
@@ -75,9 +75,9 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 - **Etapa activă:** Etapele 1, 2 și 3 — editare/organizare PDF, adnotări și căutare OCR în română.
 - **Status:** În lucru — căutarea românească, instrumentele de linie dreaptă, notițele lipicioase, ștampilele PDF și casetele text au trecut CI. Semnătura tipărită a trecut testele unitare, build-ul APK și upload-ul artifact în CI run `46634298631`; semnătura desenată este implementată și așteaptă validarea CI.
-- **Ultima bază de cod:** commit `a1bf660da6e61fb940d0488845411c7200ba6b63` (semnătură desenată, fix compilare și gesturi stabile).
+- **Ultima bază de cod:** commit `972d217f43f35fd34a3349b474ad296aec7e117a` (previzualizare semnătură pe pagină).
 - **Ultima verificare:** runul `46635347274` a trecut testele unitare (inclusiv codec-ul semnăturii desenate), build-ul `assembleDebug` și upload-ul APK. Runul `46634298631` a validat semnătura tipărită. Runul `46633624355` a validat casetele text Unicode. Runul `46633302185` a validat prima versiune a casetelor text; runul `46632789246` a validat ștampilele PDF; runul `46631714179` a validat notițele lipicioase. Nu există testare pe dispozitiv fizic.
-- **Următorul pas:** testare PDF end-to-end pentru toate adnotările; apoi previzualizarea semnăturii și a adnotărilor direct peste pagină.
+- **Următorul pas:** validarea CI pentru previzualizare; apoi îmbunătățirea previzualizării pentru toate tipurile de adnotări și teste PDF end-to-end.
 
 ## Jurnal de progres
 
@@ -114,3 +114,5 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - Etapa 2: extins dialogul semnăturii pentru desen direct cu degetul sau stylusul. Traseele multiple sunt păstrate distinct (fără linii de legătură între ridicările stylusului), memorate per pagină și rasterizate în PDF la export. Teste unitare pentru persistența traseelor, separarea liniilor, coordonate și intrări invalide. Commituri: `c6045dc44896f58f0079a1a78ccdbe6292fa26bf`, `2974aa9ba5d99a6894c4af72106d3a76ca65af34`, teste `4b9613d49e861ed72ff8526cb383bdf15379a6a4`. Primele rulări CI au identificat o referință Compose `StrokeCap` necalificată; corectată prin referința completă și stabilizarea `pointerInput`. CI run `46635347274` a trecut testele, build-ul APK și upload-ul artifact.
 
 - Validare semnătură desenată: CI run `46635347274` a trecut integral testele unitare, `assembleDebug` și upload-ul APK după corecția referinței `StrokeCap` și a cheii stabile `pointerInput`. Commit final validat: `a1bf660da6e61fb940d0488845411c7200ba6b63`. Funcția rămâne în lucru până la verificarea exportului pe PDF-uri reale și testarea pe dispozitiv.
+
+- Etapa 2: adăugată previzualizarea semnăturilor salvate direct peste pagina PDF, în modul standard și fullscreen. Previzualizarea redă traseele desenate separat și textul în font cursiv; poziția este derivată din coordonatele normalizate salvate. Commit `972d217f43f35fd34a3349b474ad296aec7e117a`; CI run `46636006903` în curs. Testarea vizuală pe dispozitiv și verificarea exportului în cititoare PDF externe rămân necesare.
