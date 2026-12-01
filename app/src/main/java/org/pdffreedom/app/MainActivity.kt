@@ -594,6 +594,11 @@ private fun PdfDrawingOverlay(
     }
 }
 
+internal fun encodePageStamps(items: List<String>): String = items.joinToString("|")
+internal fun decodePageStamps(encoded: String): List<String> = encoded.split("|").filter {
+    it in setOf("Approved", "Draft", "Confidential")
+}
+
 internal fun encodeHighlights(items: List<PageHighlight>): String = items.joinToString("|") {
     "${it.left},${it.top},${it.right},${it.bottom}"
 }
@@ -678,7 +683,8 @@ private fun exportAnnotatedPdf(
     destinationUri: Uri,
     notes: Map<Int, String>,
     drawings: Map<Int, List<DrawingStroke>>,
-    highlights: Map<Int, List<PageHighlight>>
+    highlights: Map<Int, List<PageHighlight>>,
+    stamps: Map<Int, List<String>>
 ) {
     com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
     val input = context.contentResolver.openInputStream(sourceUri)
@@ -705,6 +711,22 @@ private fun exportAnnotatedPdf(
                 annotation.setInteriorColor(yellow)
                 annotation.setConstantOpacity(0.35f)
                 page.annotations.add(annotation)
+            }
+            stamps[pageIndex].orEmpty().forEachIndexed { stampIndex, stampName ->
+                val stamp = com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationStamp()
+                stamp.setName(stampName)
+                val width = box.width.coerceAtMost(150f)
+                val height = box.height.coerceAtMost(48f)
+                val offset = stampIndex * 8f
+                stamp.setRectangle(
+                    com.tom_roush.pdfbox.pdmodel.common.PDRectangle(
+                        box.lowerLeftX + 24f + offset,
+                        box.lowerLeftY + 24f + offset,
+                        width,
+                        height
+                    )
+                )
+                page.annotations.add(stamp)
             }
             val strokes = drawings[pageIndex].orEmpty()
             if (strokes.isNotEmpty()) {
@@ -851,6 +873,7 @@ private fun PdfFreedomApp() {
     var drawingStraightLine by remember { mutableStateOf(false) }
     var pageStrokes by remember { mutableStateOf<List<DrawingStroke>>(emptyList()) }
     var pageHighlights by remember { mutableStateOf<List<PageHighlight>>(emptyList()) }
+    var pageStamps by remember { mutableStateOf<List<String>>(emptyList()) }
     var highlightingEnabled by remember { mutableStateOf(false) }
     var drawingColor by remember { mutableIntStateOf(0xFFE53935.toInt()) }
     var drawingWidth by remember { mutableFloatStateOf(3f) }
@@ -1205,8 +1228,13 @@ private fun PdfFreedomApp() {
                     val items = if (index == currentPage) pageHighlights else decodeHighlights(encoded)
                     if (items.isNotEmpty()) index to items else null
                 }.toMap()
+                val stamps = (0 until pageCount).mapNotNull { index ->
+                    val encoded = preferences.getString("stamp_${documentStorageKey(sourceUri.toString())}_${index}", "").orEmpty()
+                    val items = if (index == currentPage) pageStamps else decodePageStamps(encoded)
+                    if (items.isNotEmpty()) index to items else null
+                }.toMap()
                 val result = withContext(Dispatchers.IO) {
-                    runCatching { exportAnnotatedPdf(context, sourceUri, destinationUri, notes, drawings, highlights) }
+                    runCatching { exportAnnotatedPdf(context, sourceUri, destinationUri, notes, drawings, highlights, stamps) }
                 }
                 exportStatus = if (result.isSuccess) {
                     if (english) "Annotated PDF copy saved." else "Copia PDF cu adnotări salvată."
@@ -1263,6 +1291,9 @@ private fun PdfFreedomApp() {
         )
         pageHighlights = if (uri == null) emptyList() else decodeHighlights(
             preferences.getString("highlight_${documentStorageKey(uri.toString())}_${currentPage}", "").orEmpty()
+        )
+        pageStamps = if (uri == null) emptyList() else decodePageStamps(
+            preferences.getString("stamp_${documentStorageKey(uri.toString())}_${currentPage}", "").orEmpty()
         )
         drawingEnabled = false
         highlightingEnabled = false
@@ -2127,6 +2158,39 @@ private fun PdfFreedomApp() {
                                 onClick = {
                                     highlightingEnabled = !highlightingEnabled
                                     if (highlightingEnabled) drawingEnabled = false
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Add APPROVED stamp" else "Adaugă ștampila APROBAT") },
+                                enabled = !loading,
+                                onClick = {
+                                    pageStamps = pageStamps + "Approved"
+                                    selectedUri?.let { uri ->
+                                        preferences.edit().putString("stamp_${documentStorageKey(uri.toString())}_${currentPage}", encodePageStamps(pageStamps)).apply()
+                                    }
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Add DRAFT stamp" else "Adaugă ștampila CIORNĂ") },
+                                enabled = !loading,
+                                onClick = {
+                                    pageStamps = pageStamps + "Draft"
+                                    selectedUri?.let { uri ->
+                                        preferences.edit().putString("stamp_${documentStorageKey(uri.toString())}_${currentPage}", encodePageStamps(pageStamps)).apply()
+                                    }
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Add CONFIDENTIAL stamp" else "Adaugă ștampila CONFIDENȚIAL") },
+                                enabled = !loading,
+                                onClick = {
+                                    pageStamps = pageStamps + "Confidential"
+                                    selectedUri?.let { uri ->
+                                        preferences.edit().putString("stamp_${documentStorageKey(uri.toString())}_${currentPage}", encodePageStamps(pageStamps)).apply()
+                                    }
                                     fullScreenMenuExpanded = false
                                 }
                             )
