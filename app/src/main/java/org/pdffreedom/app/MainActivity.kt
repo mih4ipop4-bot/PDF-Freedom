@@ -911,7 +911,7 @@ private fun renderTextBoxPng(text: String): Triple<ByteArray, Int, Int> {
     return Triple(output.toByteArray(), bitmapWidth, bitmapHeight)
 }
 
-private fun exportAnnotatedPdf(
+internal fun exportAnnotatedPdf(
     context: android.content.Context,
     sourceUri: Uri,
     destinationUri: Uri,
