@@ -2322,6 +2322,7 @@ private fun PdfFreedomApp() {
                             enabled = drawingEnabled,
                             selectedColorArgb = drawingColor,
                             selectedWidthDp = drawingWidth,
+                            straightLine = drawingStraightLine,
                             onStrokesChanged = { updated ->
                                 pageStrokes = updated
                                 selectedUri?.let { uri ->
