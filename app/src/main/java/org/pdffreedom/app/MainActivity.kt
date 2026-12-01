@@ -2773,7 +2773,7 @@ private fun PdfFreedomApp() {
                                 val y = point.y * size.height
                                 if (index == 0 || signatureDrawing.getOrNull(index - 1) == Offset(-1f, -1f)) path.moveTo(x, y) else path.lineTo(x, y)
                             }
-                            drawPath(path, Color(0xFF12365F), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+                            drawPath(path, Color(0xFF12365F), style = Stroke(width = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
