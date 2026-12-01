@@ -7,6 +7,28 @@ import org.junit.Test
 
 class AnnotationCodecTest {
     @Test
+    fun insertedImageFitsInsidePageAndPreservesAspectRatio() {
+        val (width, height) = fitImageWithinPage(
+            imageWidth = 1600,
+            imageHeight = 900,
+            pageWidth = 600f,
+            pageHeight = 800f,
+            maxPageFraction = 0.4f
+        )
+
+        assertEquals(240f, width, 0.001f)
+        assertEquals(135f, height, 0.001f)
+        assertEquals(16f / 9f, width / height, 0.001f)
+    }
+
+    @Test
+    fun imageFitRejectsInvalidDimensionsAndScale() {
+        assertTrue(runCatching { fitImageWithinPage(0, 100, 600f, 800f, 0.4f) }.isFailure)
+        assertTrue(runCatching { fitImageWithinPage(100, 100, 0f, 800f, 0.4f) }.isFailure)
+        assertTrue(runCatching { fitImageWithinPage(100, 100, 600f, 800f, 0.9f) }.isFailure)
+    }
+
+    @Test
     fun splitPageRangesKeepEveryPageInExactlyOneOrderedPart() {
         val (first, second) = splitPageRanges(pageCount = 5, pageIndex = 1)
 
