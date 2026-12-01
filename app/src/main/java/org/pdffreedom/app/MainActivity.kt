@@ -2747,7 +2747,7 @@ private fun PdfFreedomApp() {
                     Canvas(
                         Modifier.fillMaxWidth().height(150.dp)
                             .background(Color(0xFFF8FAFC), RoundedCornerShape(12.dp))
-                            .pointerInput(signatureDrawing) {
+                            .pointerInput(Unit) {
                                 detectDragGestures(
                                     onDragStart = { start ->
                                         signatureDrawing = signatureDrawing + (if (signatureDrawing.isEmpty()) emptyList() else listOf(Offset(-1f, -1f))) + Offset(
