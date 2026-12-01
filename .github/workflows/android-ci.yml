@@ -47,6 +47,14 @@ jobs:
       - name: Run unit tests
         run: gradle :app:testDebugUnitTest
 
+      - name: Run PDF export instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2.34.0
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          script: gradle :app:connectedDebugAndroidTest
+
       - name: Build debug APK
         run: gradle :app:assembleDebug
 
