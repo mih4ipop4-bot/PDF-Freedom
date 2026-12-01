@@ -396,6 +396,7 @@ private data class PdfSearchResult(val pageIndex: Int, val snippet: String)
 internal data class DrawingStroke(val points: List<Offset>, val colorArgb: Int, val widthDp: Float)
 internal data class PageHighlight(val left: Float, val top: Float, val right: Float, val bottom: Float)
 internal data class PageTextBox(val text: String, val left: Float, val top: Float)
+internal data class PageSignature(val text: String, val left: Float, val top: Float)
 
 internal fun normalizeSearchText(value: String): String {
     val decomposed = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
@@ -595,6 +596,20 @@ private fun PdfDrawingOverlay(
     }
 }
 
+internal fun encodePageSignatures(items: List<PageSignature>): String = items.joinToString("|") { item ->
+    val encoded = java.util.Base64.getEncoder().encodeToString(item.text.toByteArray(Charsets.UTF_8))
+    "${item.left},${item.top},${encoded}"
+}
+internal fun decodePageSignatures(encoded: String): List<PageSignature> = encoded.split("|").mapNotNull { item ->
+    val parts = item.split(",", limit = 3)
+    if (parts.size != 3) null else runCatching {
+        val left = parts[0].toFloat().coerceIn(0f, 1f)
+        val top = parts[1].toFloat().coerceIn(0f, 1f)
+        val text = String(java.util.Base64.getDecoder().decode(parts[2]), Charsets.UTF_8).trim()
+        if (text.isBlank() || text.length > 120) null else PageSignature(text, left, top)
+    }.getOrNull()
+}
+
 internal fun encodePageTextBoxes(items: List<PageTextBox>): String = items.joinToString("|") { item ->
     val encoded = java.util.Base64.getEncoder().encodeToString(item.text.toByteArray(Charsets.UTF_8))
     "${item.left},${item.top},${encoded}"
@@ -692,6 +707,25 @@ private fun PdfHighlightOverlay(
     }
 }
 
+private fun renderSignaturePng(text: String): Triple<ByteArray, Int, Int> {
+    val bitmapWidth = 1000
+    val paint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(18, 54, 95)
+        textSize = 76f
+        typeface = android.graphics.Typeface.create("cursive", android.graphics.Typeface.ITALIC)
+    }
+    val bounds = android.graphics.Rect()
+    paint.getTextBounds(text, 0, text.length, bounds)
+    val bitmapHeight = (bounds.height() + 70).coerceIn(120, 240)
+    val bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    canvas.drawText(text, 20f, bitmapHeight - 38f, paint)
+    val output = java.io.ByteArrayOutputStream()
+    bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+    bitmap.recycle()
+    return Triple(output.toByteArray(), bitmapWidth, bitmapHeight)
+}
+
 private fun renderTextBoxPng(text: String): Triple<ByteArray, Int, Int> {
     val bitmapWidth = 900
     val textPaint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -739,7 +773,8 @@ private fun exportAnnotatedPdf(
     drawings: Map<Int, List<DrawingStroke>>,
     highlights: Map<Int, List<PageHighlight>>,
     stamps: Map<Int, List<String>>,
-    textBoxes: Map<Int, List<PageTextBox>>
+    textBoxes: Map<Int, List<PageTextBox>>,
+    signatures: Map<Int, List<PageSignature>>
 ) {
     com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
     val input = context.contentResolver.openInputStream(sourceUri)
@@ -766,6 +801,29 @@ private fun exportAnnotatedPdf(
                 annotation.setInteriorColor(yellow)
                 annotation.setConstantOpacity(0.35f)
                 page.annotations.add(annotation)
+            }
+            signatures[pageIndex].orEmpty().forEach { signature ->
+                val rendered = renderSignaturePng(signature.text)
+                val image = com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject.createFromByteArray(
+                    document,
+                    rendered.first,
+                    "pdf-signature"
+                )
+                val scale = minOf(
+                    (box.width * 0.48f) / rendered.second.toFloat(),
+                    (box.height * 0.16f) / rendered.third.toFloat()
+                )
+                val imageWidth = rendered.second * scale
+                val imageHeight = rendered.third * scale
+                val left = box.lowerLeftX + signature.left.coerceIn(0f, 1f) * (box.width - imageWidth).coerceAtLeast(0f)
+                val bottom = box.lowerLeftY + (1f - signature.top.coerceIn(0f, 1f)) * (box.height - imageHeight).coerceAtLeast(0f)
+                com.tom_roush.pdfbox.pdmodel.PDPageContentStream(
+                    document,
+                    page,
+                    com.tom_roush.pdfbox.pdmodel.PDPageContentStream.AppendMode.APPEND,
+                    true,
+                    true
+                ).use { stream -> stream.drawImage(image, left, bottom, imageWidth, imageHeight) }
             }
             textBoxes[pageIndex].orEmpty().forEach { textBox ->
                 val rendered = renderTextBoxPng(textBox.text)
@@ -952,6 +1010,9 @@ private fun PdfFreedomApp() {
     var textBoxDialogVisible by remember { mutableStateOf(false) }
     var textBoxDraft by remember { mutableStateOf("") }
     var pageTextBoxes by remember { mutableStateOf<List<PageTextBox>>(emptyList()) }
+    var signatureDialogVisible by remember { mutableStateOf(false) }
+    var signatureDraft by remember { mutableStateOf("") }
+    var pageSignatures by remember { mutableStateOf<List<PageSignature>>(emptyList()) }
     var drawingEnabled by remember { mutableStateOf(false) }
     var drawingStraightLine by remember { mutableStateOf(false) }
     var pageStrokes by remember { mutableStateOf<List<DrawingStroke>>(emptyList()) }
@@ -1321,8 +1382,13 @@ private fun PdfFreedomApp() {
                     val items = if (index == currentPage) pageTextBoxes else decodePageTextBoxes(encoded)
                     if (items.isNotEmpty()) index to items else null
                 }.toMap()
+                val signatures = (0 until pageCount).mapNotNull { index ->
+                    val encoded = preferences.getString("signature_${documentStorageKey(sourceUri.toString())}_${index}", "").orEmpty()
+                    val items = if (index == currentPage) pageSignatures else decodePageSignatures(encoded)
+                    if (items.isNotEmpty()) index to items else null
+                }.toMap()
                 val result = withContext(Dispatchers.IO) {
-                    runCatching { exportAnnotatedPdf(context, sourceUri, destinationUri, notes, drawings, highlights, stamps, textBoxes) }
+                    runCatching { exportAnnotatedPdf(context, sourceUri, destinationUri, notes, drawings, highlights, stamps, textBoxes, signatures) }
                 }
                 exportStatus = if (result.isSuccess) {
                     if (english) "Annotated PDF copy saved." else "Copia PDF cu adnotări salvată."
@@ -1385,6 +1451,9 @@ private fun PdfFreedomApp() {
         )
         pageTextBoxes = if (uri == null) emptyList() else decodePageTextBoxes(
             preferences.getString("textbox_${documentStorageKey(uri.toString())}_${currentPage}", "").orEmpty()
+        )
+        pageSignatures = if (uri == null) emptyList() else decodePageSignatures(
+            preferences.getString("signature_${documentStorageKey(uri.toString())}_${currentPage}", "").orEmpty()
         )
         drawingEnabled = false
         highlightingEnabled = false
@@ -2286,6 +2355,15 @@ private fun PdfFreedomApp() {
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Add typed signature" else "Adaugă semnătură text") },
+                                enabled = !loading,
+                                onClick = {
+                                    signatureDraft = ""
+                                    signatureDialogVisible = true
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(if (english) "Add text box" else "Adaugă casetă text") },
                                 enabled = !loading,
                                 onClick = {
@@ -2603,6 +2681,47 @@ private fun PdfFreedomApp() {
                         shape = RoundedCornerShape(22.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.65f))
                     ) { Text(if (english) "Next ›" else "Înainte ›", color = Color.White) }
+                }
+            }
+        }
+    }
+
+    if (signatureDialogVisible) {
+        Dialog(onDismissRequest = { signatureDialogVisible = false }) {
+            Card(shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text(if (english) "Typed signature" else "Semnătură text", style = MaterialTheme.typography.titleLarge)
+                    OutlinedTextField(
+                        value = signatureDraft,
+                        onValueChange = { signatureDraft = it.take(120) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(if (english) "Name or signature" else "Nume sau semnătură") }
+                    )
+                    Text(
+                        if (english) "The signature will be added to the current page and embedded in the exported PDF." else "Semnătura va fi adăugată pe pagina curentă și inclusă în PDF-ul exportat.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        androidx.compose.material3.TextButton(onClick = { signatureDialogVisible = false }) {
+                            Text(if (english) "Cancel" else "Anulează")
+                        }
+                        androidx.compose.material3.TextButton(
+                            enabled = signatureDraft.isNotBlank() && selectedUri != null,
+                            onClick = {
+                                val next = pageSignatures + PageSignature(signatureDraft.trim(), 0.12f, (0.72f - pageSignatures.size * 0.1f).coerceAtLeast(0.12f))
+                                pageSignatures = next
+                                selectedUri?.let { uri ->
+                                    preferences.edit().putString(
+                                        "signature_${documentStorageKey(uri.toString())}_${currentPage}",
+                                        encodePageSignatures(next)
+                                    ).apply()
+                                }
+                                exportStatus = if (english) "Signature added. Export the annotated PDF to apply it." else "Semnătura a fost adăugată. Exportă PDF-ul adnotat pentru aplicare."
+                                signatureDialogVisible = false
+                            }
+                        ) { Text(if (english) "Add signature" else "Adaugă semnătura") }
+                    }
                 }
             }
         }
