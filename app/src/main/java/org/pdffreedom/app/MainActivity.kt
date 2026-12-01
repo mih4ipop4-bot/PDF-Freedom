@@ -713,7 +713,7 @@ private fun exportAnnotatedPdf(
                 page.annotations.add(annotation)
             }
             stamps[pageIndex].orEmpty().forEachIndexed { stampIndex, stampName ->
-                val stamp = com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationStamp()
+                val stamp = com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationRubberStamp()
                 stamp.setName(stampName)
                 val width = box.width.coerceAtMost(150f)
                 val height = box.height.coerceAtMost(48f)
