@@ -921,8 +921,6 @@ private fun PdfFreedomApp() {
             pendingImageUri = imageUri
             pendingImagePdfUri = pdfUri
             pendingImagePageIndex = currentPage
-            val name = pdfUri.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
-            val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
             imageScalePercent = 40f
             imageHorizontalPosition = 0.5f
             imageVerticalPosition = 0.5f
