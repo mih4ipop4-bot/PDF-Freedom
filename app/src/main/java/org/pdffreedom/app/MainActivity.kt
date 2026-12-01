@@ -1733,9 +1733,9 @@ private fun PdfFreedomApp() {
 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         @Composable
-                        fun QuickAction(label: String, symbol: String, color: Color, enabled: Boolean = true, action: () -> Unit) {
+                        fun QuickAction(modifier: Modifier, label: String, symbol: String, color: Color, enabled: Boolean = true, action: () -> Unit) {
                             Card(
-                                Modifier.weight(1f).height(104.dp).clickable(enabled = enabled, onClick = action),
+                                modifier.height(104.dp).clickable(enabled = enabled, onClick = action),
                                 shape = RoundedCornerShape(20.dp),
                                 colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.White),
                                 elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 3.dp)
@@ -1756,16 +1756,16 @@ private fun PdfFreedomApp() {
                                 }
                             }
                         }
-                        QuickAction(if (english) "Open PDF" else "Deschide", "↗", Color(0xFF1677E8)) {
+                        QuickAction(Modifier.weight(1f), if (english) "Open PDF" else "Deschide", "↗", Color(0xFF1677E8)) {
                             picker.launch(arrayOf("application/pdf"))
                         }
-                        QuickAction(if (english) "Merge" else "Îmbină", "▢", Color(0xFFEF766B)) {
+                        QuickAction(Modifier.weight(1f), if (english) "Merge" else "Îmbină", "▢", Color(0xFFEF766B)) {
                             mergeOpenPicker.launch(arrayOf("application/pdf"))
                         }
-                        QuickAction(if (english) "Sign" else "Semnează", "✎", Color(0xFF1677E8), enabled = selectedUri != null) {
+                        QuickAction(Modifier.weight(1f), if (english) "Sign" else "Semnează", "✎", Color(0xFF1677E8), enabled = selectedUri != null) {
                             signatureDialogVisible = true
                         }
-                        QuickAction(if (english) "Tools" else "Unelte", "⚒", Color(0xFFEF766B)) {
+                        QuickAction(Modifier.weight(1f), if (english) "Tools" else "Unelte", "⚒", Color(0xFFEF766B)) {
                             exportStatus = if (english) "Open a PDF to access editing tools." else "Deschide un PDF pentru a folosi instrumentele de editare."
                         }
                     }
