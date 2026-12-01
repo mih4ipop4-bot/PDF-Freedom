@@ -774,8 +774,12 @@ private fun exportAnnotatedPdf(
                     rendered.first,
                     "pdf-text-box"
                 )
-                val boxWidth = box.width.coerceAtMost(260f)
-                val boxHeight = boxWidth * rendered.second.toFloat() / rendered.third.toFloat()
+                val scale = minOf(
+                    (box.width * 0.7f) / rendered.second.toFloat(),
+                    (box.height * 0.6f) / rendered.third.toFloat()
+                )
+                val boxWidth = rendered.second * scale
+                val boxHeight = rendered.third * scale
                 val left = box.lowerLeftX + textBox.left.coerceIn(0f, 1f) * (box.width - boxWidth).coerceAtLeast(0f)
                 val bottom = box.lowerLeftY + (1f - textBox.top.coerceIn(0f, 1f)) * (box.height - boxHeight).coerceAtLeast(0f)
                 com.tom_roush.pdfbox.pdmodel.PDPageContentStream(
@@ -2633,6 +2637,7 @@ private fun PdfFreedomApp() {
                                     top = (0.08f + pageTextBoxes.size * 0.09f).coerceAtMost(0.85f)
                                 )
                                 pageTextBoxes = next
+                                exportStatus = if (english) "Text box added. Export the annotated PDF to apply it." else "Caseta text a fost adăugată. Exportă PDF-ul adnotat pentru aplicare."
                                 selectedUri?.let { uri ->
                                     preferences.edit().putString(
                                         "textbox_${documentStorageKey(uri.toString())}_${currentPage}",
