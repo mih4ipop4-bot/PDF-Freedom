@@ -1842,7 +1842,8 @@ private fun PdfFreedomApp() {
                                     }
                                 )
                             }
-                            PdfAnnotationPreview(pageTextBoxes, pageStamps, pageNote)\n                    PdfSignaturePreview(pageSignatures)
+                            PdfAnnotationPreview(pageTextBoxes, pageStamps, pageNote)
+                            PdfSignaturePreview(pageSignatures)
                         }
                     }
                     OutlinedButton(
