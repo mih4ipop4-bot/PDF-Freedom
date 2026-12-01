@@ -396,6 +396,16 @@ private data class PdfSearchResult(val pageIndex: Int, val snippet: String)
 internal data class DrawingStroke(val points: List<Offset>, val colorArgb: Int, val widthDp: Float)
 internal data class PageHighlight(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
+internal fun normalizeSearchText(value: String): String {
+    val decomposed = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+    return decomposed
+        .replace(Regex("\\p{Mn}+"), "")
+        .lowercase(java.util.Locale.ROOT)
+}
+
+internal fun matchesSearchQuery(text: String, query: String): Boolean =
+    query.isNotBlank() && normalizeSearchText(text).contains(normalizeSearchText(query))
+
 private fun searchPdfText(
     context: android.content.Context,
     uri: Uri,
@@ -412,9 +422,9 @@ private fun searchPdfText(
                 stripper.startPage = pageNumber
                 stripper.endPage = pageNumber
                 val pageText = stripper.getText(document)
-                if (pageText.contains(query, ignoreCase = true)) {
+                if (matchesSearchQuery(pageText, query)) {
                     val matchingLine = pageText.lineSequence()
-                        .firstOrNull { it.contains(query, ignoreCase = true) }
+                        .firstOrNull { matchesSearchQuery(it, query) }
                         ?.trim()
                         .orEmpty()
                     val snippet = if (matchingLine.length > 120) {
@@ -455,7 +465,7 @@ private fun ocrSearchPdfText(
                             val image = com.google.mlkit.vision.common.InputImage.fromBitmap(bitmap, 0)
                             val recognized = com.google.android.gms.tasks.Tasks.await(recognizer.process(image))
                             val fullText = recognized.text
-                            if (fullText.contains(query, ignoreCase = true)) {
+                            if (matchesSearchQuery(fullText, query)) {
                                 val line = fullText.lineSequence()
                                     .firstOrNull { it.contains(query, ignoreCase = true) }
                                     ?.trim().orEmpty()
