@@ -38,7 +38,7 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 ### 3. OCR în limba română
 - [~] OCR pentru documente scanate și fotografii: căutarea OCR ML Kit Latin exista deja; potrivirea căutării a fost extinsă să ignore diacriticele românești.
-- [~] Suport pentru limba română și diacritice: normalizare Unicode NFD pentru ă/â/î/ș/ț atât în textul PDF, cât și în rezultatele OCR; teste unitare adăugate. Mai trebuie testat cu scanări românești reale.
+- [~] Suport pentru limba română și diacritice: normalizare Unicode NFD pentru ă/â/î/ș/ț atât în textul PDF, cât și în rezultatele OCR; normalizarea ignoră și punctuația dintre cuvinte. Teste unitare pentru diacritice, punctuație și potrivire negativă. Mai trebuie testat cu scanări românești reale.
 - [ ] Text OCR căutabil/selectabil sau exportabil.
 - [ ] Teste pe documente românești reale, inclusiv diacritice.
 
@@ -74,10 +74,10 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 ## Stare curentă
 
 - **Etapa activă:** Etapele 1 și 3 — editare/organizare PDF și căutare OCR în română.
-- **Status:** În lucru — înlocuirea imaginilor XObject directe și căutarea fără sensibilitate la diacritice au fost adăugate; CI pentru modificările recente este în așteptare.
-- **Ultima bază de cod:** commit `c341aa6c1400247334d641f480237f2c9330224b` (teste pentru căutarea fără diacritice românești).
-- **Ultima verificare:** runul `46596923227` a trecut testele unitare și build-ul pentru dimensionarea/poziționarea imaginii. Pentru commitul de înlocuire imagine `6acc54d75bc254013d8444cd5d8f36a70cacae6a`, pașii CI „Run unit tests” și „Build debug APK” au trecut; testele suplimentare de selecție și căutare românească au fost adăugate ulterior și așteaptă o rulare completă. Nu există testare pe dispozitiv fizic.
-- **Următorul pas:** confirmarea CI pentru înlocuirea imaginilor și normalizarea OCR; apoi teste PDF end-to-end și instrumente de adnotare.
+- **Status:** În lucru — înlocuirea imaginilor XObject directe este implementată; căutarea fără diacritice și punctuație a fost corectată după ce CI a identificat un test prea strict. Noua rulare CI este în curs.
+- **Ultima bază de cod:** commit `ae4bb65ec48edc3dc64c483bfcd6e16557c1f3b7` (normalizare căutare: diacritice și punctuație).
+- **Ultima verificare:** runul `46597367611` a trecut testele unitare și build-ul pentru înlocuirea imaginilor. Runurile `46597540073` și `46597648710` au eșuat la testul `searchMatchesRomanianTextWithOrWithoutDiacritics`: normalizarea elimina diacriticele, dar nu și virgula din expresia de test. Corecția este în commitul `ae4bb65ec48edc3dc64c483bfcd6e16557c1f3b7`; runul `46598890049` verifică această corecție. Nu există testare pe dispozitiv fizic.
+- **Următorul pas:** confirmarea CI pentru corecția căutării; apoi teste PDF end-to-end și extinderea instrumentelor de adnotare.
 
 ## Jurnal de progres
 
@@ -97,3 +97,5 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - Teste: adăugate verificări pentru indexul imaginii de înlocuit și limitele de selecție. Commit: `7669d594b7d23f4236b5ce301285bb15f4b9bce7`. CI în așteptare.
 - Etapa 3: normalizare Unicode NFD a căutării, astfel încât termenii românești fără diacritice să găsească textul cu diacritice și invers, atât în PDF-urile cu text, cât și în rezultatele OCR. Teste unitare pentru ă/â/î/ș/ț și căutări invalide. Commituri: `e125078a3f717ff7595ebe4b481515f298a847e6`, `c341aa6c1400247334d641f480237f2c9330224b`. CI în așteptare.
 - Infrastructură: dezactivată anularea automată a rulărilor CI concurente (`cancel-in-progress: false`), deoarece commiturile succesive de cod și jurnal anulau testarea build-ului anterior. Commit: `522a240b8362e8515cb2e681fd649292055ab02d`.
+
+- Corecție CI: testul de căutare românească a arătat că virgula dintre cuvinte împiedica potrivirea expresiei fără punctuație. Normalizarea elimină acum semnele de punctuație și compactează spațiile, pe lângă diacritice. Commit: `ae4bb65ec48edc3dc64c483bfcd6e16557c1f3b7`. CI run `46598890049` în curs.
