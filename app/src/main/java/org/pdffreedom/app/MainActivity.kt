@@ -395,6 +395,7 @@ private data class RenderedPage(val bitmap: Bitmap, val pageCount: Int)
 private data class PdfSearchResult(val pageIndex: Int, val snippet: String)
 internal data class DrawingStroke(val points: List<Offset>, val colorArgb: Int, val widthDp: Float)
 internal data class PageHighlight(val left: Float, val top: Float, val right: Float, val bottom: Float)
+internal data class PageTextBox(val text: String, val left: Float, val top: Float)
 
 internal fun normalizeSearchText(value: String): String {
     val decomposed = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
@@ -594,6 +595,20 @@ private fun PdfDrawingOverlay(
     }
 }
 
+internal fun encodePageTextBoxes(items: List<PageTextBox>): String = items.joinToString("|") { item ->
+    val encoded = java.util.Base64.getEncoder().encodeToString(item.text.toByteArray(Charsets.UTF_8))
+    "${item.left},${item.top},${encoded}"
+}
+internal fun decodePageTextBoxes(encoded: String): List<PageTextBox> = encoded.split("|").mapNotNull { item ->
+    val parts = item.split(",", limit = 3)
+    if (parts.size != 3) null else runCatching {
+        val left = parts[0].toFloat().coerceIn(0f, 1f)
+        val top = parts[1].toFloat().coerceIn(0f, 1f)
+        val text = String(java.util.Base64.getDecoder().decode(parts[2]), Charsets.UTF_8)
+        if (text.isBlank()) null else PageTextBox(text, left, top)
+    }.getOrNull()
+}
+
 internal fun encodePageStamps(items: List<String>): String = items.joinToString("|")
 internal fun decodePageStamps(encoded: String): List<String> = encoded.split("|").filter {
     it in setOf("Approved", "Draft", "Confidential")
@@ -684,7 +699,8 @@ private fun exportAnnotatedPdf(
     notes: Map<Int, String>,
     drawings: Map<Int, List<DrawingStroke>>,
     highlights: Map<Int, List<PageHighlight>>,
-    stamps: Map<Int, List<String>>
+    stamps: Map<Int, List<String>>,
+    textBoxes: Map<Int, List<PageTextBox>>
 ) {
     com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
     val input = context.contentResolver.openInputStream(sourceUri)
@@ -710,6 +726,19 @@ private fun exportAnnotatedPdf(
                 annotation.setColor(yellow)
                 annotation.setInteriorColor(yellow)
                 annotation.setConstantOpacity(0.35f)
+                page.annotations.add(annotation)
+            }
+            textBoxes[pageIndex].orEmpty().forEachIndexed { textIndex, textBox ->
+                val annotation = com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationFreeText()
+                annotation.contents = textBox.text
+                annotation.setDefaultAppearance("/Helv 12 Tf 0 g")
+                val boxWidth = box.width.coerceAtMost(240f)
+                val boxHeight = box.height.coerceAtMost(64f)
+                val left = box.lowerLeftX + textBox.left.coerceIn(0f, 1f) * (box.width - boxWidth).coerceAtLeast(0f)
+                val bottom = box.lowerLeftY + (1f - textBox.top.coerceIn(0f, 1f)) * (box.height - boxHeight).coerceAtLeast(0f)
+                annotation.setRectangle(
+                    com.tom_roush.pdfbox.pdmodel.common.PDRectangle(left, bottom, boxWidth, boxHeight)
+                )
                 page.annotations.add(annotation)
             }
             stamps[pageIndex].orEmpty().forEachIndexed { stampIndex, stampName ->
@@ -869,6 +898,9 @@ private fun PdfFreedomApp() {
     var searching by remember { mutableStateOf(false) }
     var pageNote by remember { mutableStateOf("") }
     var stickyNoteDialogVisible by remember { mutableStateOf(false) }
+    var textBoxDialogVisible by remember { mutableStateOf(false) }
+    var textBoxDraft by remember { mutableStateOf("") }
+    var pageTextBoxes by remember { mutableStateOf<List<PageTextBox>>(emptyList()) }
     var drawingEnabled by remember { mutableStateOf(false) }
     var drawingStraightLine by remember { mutableStateOf(false) }
     var pageStrokes by remember { mutableStateOf<List<DrawingStroke>>(emptyList()) }
@@ -1233,8 +1265,13 @@ private fun PdfFreedomApp() {
                     val items = if (index == currentPage) pageStamps else decodePageStamps(encoded)
                     if (items.isNotEmpty()) index to items else null
                 }.toMap()
+                val textBoxes = (0 until pageCount).mapNotNull { index ->
+                    val encoded = preferences.getString("textbox_${documentStorageKey(sourceUri.toString())}_${index}", "").orEmpty()
+                    val items = if (index == currentPage) pageTextBoxes else decodePageTextBoxes(encoded)
+                    if (items.isNotEmpty()) index to items else null
+                }.toMap()
                 val result = withContext(Dispatchers.IO) {
-                    runCatching { exportAnnotatedPdf(context, sourceUri, destinationUri, notes, drawings, highlights, stamps) }
+                    runCatching { exportAnnotatedPdf(context, sourceUri, destinationUri, notes, drawings, highlights, stamps, textBoxes) }
                 }
                 exportStatus = if (result.isSuccess) {
                     if (english) "Annotated PDF copy saved." else "Copia PDF cu adnotări salvată."
@@ -1294,6 +1331,9 @@ private fun PdfFreedomApp() {
         )
         pageStamps = if (uri == null) emptyList() else decodePageStamps(
             preferences.getString("stamp_${documentStorageKey(uri.toString())}_${currentPage}", "").orEmpty()
+        )
+        pageTextBoxes = if (uri == null) emptyList() else decodePageTextBoxes(
+            preferences.getString("textbox_${documentStorageKey(uri.toString())}_${currentPage}", "").orEmpty()
         )
         drawingEnabled = false
         highlightingEnabled = false
@@ -2195,6 +2235,15 @@ private fun PdfFreedomApp() {
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Add text box" else "Adaugă casetă text") },
+                                enabled = !loading,
+                                onClick = {
+                                    textBoxDraft = ""
+                                    textBoxDialogVisible = true
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(if (english) "Add / edit sticky note" else "Adaugă / editează notița lipicioasă") },
                                 enabled = !loading,
                                 onClick = {
@@ -2503,6 +2552,50 @@ private fun PdfFreedomApp() {
                         shape = RoundedCornerShape(22.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.65f))
                     ) { Text(if (english) "Next ›" else "Înainte ›", color = Color.White) }
+                }
+            }
+        }
+    }
+
+    if (textBoxDialogVisible) {
+        Dialog(onDismissRequest = { textBoxDialogVisible = false }) {
+            Card(shape = RoundedCornerShape(24.dp)) {
+                Column(
+                    Modifier.padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(if (english) "Text box for page ${currentPage + 1}" else "Casetă text pentru pagina ${currentPage + 1}", style = MaterialTheme.typography.titleLarge)
+                    OutlinedTextField(
+                        value = textBoxDraft,
+                        onValueChange = { textBoxDraft = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3,
+                        maxLines = 7,
+                        label = { Text(if (english) "Text to place on the page" else "Text de plasat pe pagină") }
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        androidx.compose.material3.TextButton(onClick = { textBoxDialogVisible = false }) {
+                            Text(if (english) "Cancel" else "Anulează")
+                        }
+                        androidx.compose.material3.TextButton(
+                            enabled = textBoxDraft.isNotBlank() && selectedUri != null,
+                            onClick = {
+                                val next = pageTextBoxes + PageTextBox(
+                                    textBoxDraft.trim(),
+                                    left = 0.08f,
+                                    top = (0.08f + pageTextBoxes.size * 0.09f).coerceAtMost(0.85f)
+                                )
+                                pageTextBoxes = next
+                                selectedUri?.let { uri ->
+                                    preferences.edit().putString(
+                                        "textbox_${documentStorageKey(uri.toString())}_${currentPage}",
+                                        encodePageTextBoxes(next)
+                                    ).apply()
+                                }
+                                textBoxDialogVisible = false
+                            }
+                        ) { Text(if (english) "Add text box" else "Adaugă") }
+                    }
                 }
             }
         }
