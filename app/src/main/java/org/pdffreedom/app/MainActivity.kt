@@ -121,6 +121,32 @@ private fun exportPdfWithCurrentPageRotated(
     }
 }
 
+private fun mergePdfDocuments(
+    context: android.content.Context,
+    sourceUris: List<Uri>,
+    destinationUri: Uri
+) {
+    require(sourceUris.size >= 2) { "Select at least two PDF files" }
+    com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+    com.tom_roush.pdfbox.pdmodel.PDDocument().use { merged ->
+        sourceUris.forEach { uri ->
+            val input = context.contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("Unable to open a selected PDF")
+            input.use { stream ->
+                com.tom_roush.pdfbox.pdmodel.PDDocument.load(stream).use { source ->
+                    for (index in 0 until source.numberOfPages) {
+                        merged.importPage(source.getPage(index))
+                    }
+                }
+            }
+        }
+        require(merged.numberOfPages > 0) { "No pages were found in selected PDFs" }
+        val output = context.contentResolver.openOutputStream(destinationUri, "w")
+            ?: throw IllegalStateException("Unable to create destination PDF")
+        output.use { merged.save(it) }
+    }
+}
+
 private fun exportSinglePagePdf(
     context: android.content.Context,
     sourceUri: Uri,
@@ -633,6 +659,7 @@ private fun PdfFreedomApp() {
     var fullScreenMenuExpanded by remember { mutableStateOf(false) }
     var pendingPageOperation by remember { mutableStateOf("delete") }
     var extractPagePending by remember { mutableStateOf(false) }
+    var mergeSourceUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
     val preferences = remember { context.getSharedPreferences("pdf_freedom_reader", android.content.Context.MODE_PRIVATE) }
@@ -728,6 +755,39 @@ private fun PdfFreedomApp() {
                     if (english) "Page operation failed. The original PDF was not changed." else "Operația asupra paginii a eșuat. PDF-ul original nu a fost modificat."
                 }
             }
+        }
+    }
+
+    val mergeSavePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { destinationUri: Uri? ->
+        val sources = mergeSourceUris
+        if (destinationUri != null && sources.size >= 2) {
+            exportStatus = if (english) "Merging PDF files…" else "Se îmbină fișierele PDF…"
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { mergePdfDocuments(context, sources, destinationUri) }
+                }
+                exportStatus = if (result.isSuccess) {
+                    if (english) "Merged PDF saved." else "PDF-ul îmbinat a fost salvat."
+                } else {
+                    if (english) "Could not merge the selected PDFs." else "Nu s-au putut îmbina PDF-urile selectate."
+                }
+                mergeSourceUris = emptyList()
+            }
+        } else {
+            mergeSourceUris = emptyList()
+        }
+    }
+
+    val mergeOpenPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri> ->
+        if (uris.size >= 2) {
+            mergeSourceUris = uris
+            mergeSavePicker.launch("merged_document.pdf")
+        } else {
+            exportStatus = if (english) "Select at least two PDF files." else "Selectează cel puțin două fișiere PDF."
         }
     }
 
@@ -1582,6 +1642,14 @@ private fun PdfFreedomApp() {
                                     val name = selectedUri?.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
                                     val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
                                     rotatePagePicker.launch("${base}_rotated_page_${currentPage + 1}.pdf")
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Merge PDF files" else "Îmbină fișiere PDF") },
+                                enabled = !loading,
+                                onClick = {
+                                    mergeOpenPicker.launch(arrayOf("application/pdf"))
                                     fullScreenMenuExpanded = false
                                 }
                             )
