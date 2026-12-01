@@ -412,6 +412,17 @@ internal fun normalizeSearchText(value: String): String {
         .replace(Regex("\\s+"), " ")
 }
 
+internal fun matchingSearchSnippet(text: String, query: String, maxLength: Int = 120): String {
+    require(maxLength >= 4) { "Snippet length must be at least 4 characters" }
+    val matchingLine = text.lineSequence()
+        .firstOrNull { matchesSearchQuery(it, query) }
+        ?.trim()
+        .orEmpty()
+    return if (matchingLine.length > maxLength) {
+        matchingLine.take(maxLength - 3) + "…"
+    } else matchingLine
+}
+
 internal fun matchesSearchQuery(text: String, query: String): Boolean =
     query.isNotBlank() && normalizeSearchText(text).contains(normalizeSearchText(query))
 
@@ -475,15 +486,7 @@ private fun ocrSearchPdfText(
                             val recognized = com.google.android.gms.tasks.Tasks.await(recognizer.process(image))
                             val fullText = recognized.text
                             if (matchesSearchQuery(fullText, query)) {
-                                val line = fullText.lineSequence()
-                                    .firstOrNull { it.contains(query, ignoreCase = true) }
-                                    ?.trim().orEmpty()
-                                results.add(
-                                    PdfSearchResult(
-                                        index,
-                                        if (line.length > 120) line.take(117) + "…" else line
-                                    )
-                                )
+                                results.add(PdfSearchResult(index, matchingSearchSnippet(fullText, query)))
                             }
                         } finally {
                             bitmap.recycle()
