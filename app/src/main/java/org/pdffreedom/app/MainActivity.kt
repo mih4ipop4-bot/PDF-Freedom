@@ -147,6 +147,39 @@ private fun mergePdfDocuments(
     }
 }
 
+private fun splitPdfAfterPage(
+    context: android.content.Context,
+    sourceUri: Uri,
+    firstDestinationUri: Uri,
+    secondDestinationUri: Uri,
+    pageIndex: Int
+) {
+    com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+    val input = context.contentResolver.openInputStream(sourceUri)
+        ?: throw IllegalStateException("Unable to open source PDF")
+    input.use { stream ->
+        com.tom_roush.pdfbox.pdmodel.PDDocument.load(stream).use { source ->
+            require(pageIndex in 0 until source.numberOfPages - 1) {
+                "Choose a page before the final page"
+            }
+            com.tom_roush.pdfbox.pdmodel.PDDocument().use { first ->
+                com.tom_roush.pdfbox.pdmodel.PDDocument().use { second ->
+                    for (index in 0..pageIndex) first.importPage(source.getPage(index))
+                    for (index in pageIndex + 1 until source.numberOfPages) {
+                        second.importPage(source.getPage(index))
+                    }
+                    val firstOutput = context.contentResolver.openOutputStream(firstDestinationUri, "w")
+                        ?: throw IllegalStateException("Unable to create first PDF part")
+                    firstOutput.use { first.save(it) }
+                    val secondOutput = context.contentResolver.openOutputStream(secondDestinationUri, "w")
+                        ?: throw IllegalStateException("Unable to create second PDF part")
+                    secondOutput.use { second.save(it) }
+                }
+            }
+        }
+    }
+}
+
 private fun exportSinglePagePdf(
     context: android.content.Context,
     sourceUri: Uri,
@@ -660,6 +693,9 @@ private fun PdfFreedomApp() {
     var pendingPageOperation by remember { mutableStateOf("delete") }
     var extractPagePending by remember { mutableStateOf(false) }
     var mergeSourceUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var splitSourceUri by remember { mutableStateOf<Uri?>(null) }
+    var splitFirstDestinationUri by remember { mutableStateOf<Uri?>(null) }
+    var splitAfterPageIndex by remember { mutableIntStateOf(0) }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
     val preferences = remember { context.getSharedPreferences("pdf_freedom_reader", android.content.Context.MODE_PRIVATE) }
@@ -755,6 +791,48 @@ private fun PdfFreedomApp() {
                     if (english) "Page operation failed. The original PDF was not changed." else "Operația asupra paginii a eșuat. PDF-ul original nu a fost modificat."
                 }
             }
+        }
+    }
+
+    val splitSecondPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { secondDestination: Uri? ->
+        val sourceUri = splitSourceUri
+        val firstDestination = splitFirstDestinationUri
+        val pageIndex = splitAfterPageIndex
+        if (secondDestination != null && sourceUri != null && firstDestination != null) {
+            exportStatus = if (english) "Splitting PDF…" else "Se împarte PDF-ul…"
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        splitPdfAfterPage(context, sourceUri, firstDestination, secondDestination, pageIndex)
+                    }
+                }
+                exportStatus = if (result.isSuccess) {
+                    if (english) "Both PDF parts were saved." else "Ambele părți PDF au fost salvate."
+                } else {
+                    if (english) "PDF split failed." else "Împărțirea PDF-ului a eșuat."
+                }
+                splitSourceUri = null
+                splitFirstDestinationUri = null
+            }
+        } else {
+            splitSourceUri = null
+            splitFirstDestinationUri = null
+        }
+    }
+
+    val splitFirstPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { firstDestination: Uri? ->
+        if (firstDestination != null && splitSourceUri != null) {
+            splitFirstDestinationUri = firstDestination
+            val name = splitSourceUri?.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
+            val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
+            splitSecondPicker.launch("${base}_part_2.pdf")
+        } else {
+            splitSourceUri = null
+            splitFirstDestinationUri = null
         }
     }
 
@@ -1650,6 +1728,18 @@ private fun PdfFreedomApp() {
                                 enabled = !loading,
                                 onClick = {
                                     mergeOpenPicker.launch(arrayOf("application/pdf"))
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Split PDF after current page" else "Împarte PDF după pagina curentă") },
+                                enabled = pageCount > 1 && currentPage < pageCount - 1 && !loading,
+                                onClick = {
+                                    splitSourceUri = selectedUri
+                                    splitAfterPageIndex = currentPage
+                                    val name = selectedUri?.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
+                                    val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
+                                    splitFirstPicker.launch("${base}_part_1.pdf")
                                     fullScreenMenuExpanded = false
                                 }
                             )
