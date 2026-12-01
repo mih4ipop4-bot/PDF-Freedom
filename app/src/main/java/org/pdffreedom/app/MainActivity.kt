@@ -147,6 +147,47 @@ private fun mergePdfDocuments(
     }
 }
 
+private fun insertImageIntoPdfPage(
+    context: android.content.Context,
+    sourcePdfUri: Uri,
+    imageUri: Uri,
+    destinationUri: Uri,
+    pageIndex: Int
+) {
+    com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+    val imageBytes = context.contentResolver.openInputStream(imageUri)?.use { it.readBytes() }
+        ?: throw IllegalStateException("Unable to read selected image")
+    require(imageBytes.isNotEmpty()) { "Selected image is empty" }
+    val pdfInput = context.contentResolver.openInputStream(sourcePdfUri)
+        ?: throw IllegalStateException("Unable to open source PDF")
+    pdfInput.use { stream ->
+        com.tom_roush.pdfbox.pdmodel.PDDocument.load(stream).use { document ->
+            require(pageIndex in 0 until document.numberOfPages) { "Page is out of range" }
+            val page = document.getPage(pageIndex)
+            val image = com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+                .createFromByteArray(document, imageBytes, "inserted-image")
+            val bounds = page.mediaBox
+            val maxWidth = bounds.width * 0.4f
+            val maxHeight = bounds.height * 0.4f
+            val scale = minOf(maxWidth / image.width, maxHeight / image.height)
+            val width = image.width * scale
+            val height = image.height * scale
+            val x = bounds.lowerLeftX + (bounds.width - width) / 2f
+            val y = bounds.lowerLeftY + (bounds.height - height) / 2f
+            com.tom_roush.pdfbox.pdmodel.PDPageContentStream(
+                document,
+                page,
+                com.tom_roush.pdfbox.pdmodel.PDPageContentStream.AppendMode.APPEND,
+                true,
+                true
+            ).use { content -> content.drawImage(image, x, y, width, height) }
+            val output = context.contentResolver.openOutputStream(destinationUri, "w")
+                ?: throw IllegalStateException("Unable to create destination PDF")
+            output.use { document.save(it) }
+        }
+    }
+}
+
 internal fun splitPageRanges(pageCount: Int, pageIndex: Int): Pair<IntRange, IntRange> {
     require(pageCount >= 2) { "A PDF needs at least two pages to split" }
     require(pageIndex in 0 until pageCount - 1) { "Choose a page before the final page" }
@@ -698,6 +739,9 @@ private fun PdfFreedomApp() {
     var splitSourceUri by remember { mutableStateOf<Uri?>(null) }
     var splitFirstDestinationUri by remember { mutableStateOf<Uri?>(null) }
     var splitAfterPageIndex by remember { mutableIntStateOf(0) }
+    var pendingImageUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingImagePdfUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingImagePageIndex by remember { mutableIntStateOf(0) }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
     val preferences = remember { context.getSharedPreferences("pdf_freedom_reader", android.content.Context.MODE_PRIVATE) }
@@ -793,6 +837,48 @@ private fun PdfFreedomApp() {
                     if (english) "Page operation failed. The original PDF was not changed." else "Operația asupra paginii a eșuat. PDF-ul original nu a fost modificat."
                 }
             }
+        }
+    }
+
+    val insertImageSavePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { destinationUri: Uri? ->
+        val pdfUri = pendingImagePdfUri
+        val imageUri = pendingImageUri
+        val pageIndex = pendingImagePageIndex
+        if (destinationUri != null && pdfUri != null && imageUri != null) {
+            exportStatus = if (english) "Adding image to PDF…" else "Se adaugă imaginea în PDF…"
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        insertImageIntoPdfPage(context, pdfUri, imageUri, destinationUri, pageIndex)
+                    }
+                }
+                exportStatus = if (result.isSuccess) {
+                    if (english) "PDF copy with inserted image saved." else "Copia PDF cu imaginea inserată a fost salvată."
+                } else {
+                    if (english) "Could not insert image into PDF." else "Nu s-a putut insera imaginea în PDF."
+                }
+                pendingImageUri = null
+                pendingImagePdfUri = null
+            }
+        } else {
+            pendingImageUri = null
+            pendingImagePdfUri = null
+        }
+    }
+
+    val insertImagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { imageUri: Uri? ->
+        val pdfUri = selectedUri
+        if (imageUri != null && pdfUri != null) {
+            pendingImageUri = imageUri
+            pendingImagePdfUri = pdfUri
+            pendingImagePageIndex = currentPage
+            val name = pdfUri.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
+            val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
+            insertImageSavePicker.launch("${base}_with_image.pdf")
         }
     }
 
@@ -1730,6 +1816,14 @@ private fun PdfFreedomApp() {
                                 enabled = !loading,
                                 onClick = {
                                     mergeOpenPicker.launch(arrayOf("application/pdf"))
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Insert image on current page" else "Inserează imagine pe pagina curentă") },
+                                enabled = !loading,
+                                onClick = {
+                                    insertImagePicker.launch(arrayOf("image/*"))
                                     fullScreenMenuExpanded = false
                                 }
                             )
