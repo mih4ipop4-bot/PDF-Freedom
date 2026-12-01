@@ -545,9 +545,10 @@ private fun PdfDrawingOverlay(
     enabled: Boolean,
     selectedColorArgb: Int,
     selectedWidthDp: Float,
+    straightLine: Boolean,
     onStrokesChanged: (List<DrawingStroke>) -> Unit
 ) {
-    Canvas(Modifier.fillMaxSize().pointerInput(enabled, selectedColorArgb, selectedWidthDp) {
+    Canvas(Modifier.fillMaxSize().pointerInput(enabled, selectedColorArgb, selectedWidthDp, straightLine) {
         var workingStrokes = strokes
         if (enabled) {
             detectDragGestures(
@@ -564,7 +565,12 @@ private fun PdfDrawingOverlay(
                     val updated = workingStrokes.toMutableList()
                     if (updated.isNotEmpty()) {
                         val last = updated.last()
-                        updated[updated.lastIndex] = last.copy(points = last.points + point)
+                        val nextPoints = if (straightLine) {
+                            listOf(last.points.first(), point)
+                        } else {
+                            last.points + point
+                        }
+                        updated[updated.lastIndex] = last.copy(points = nextPoints)
                         workingStrokes = updated
                         onStrokesChanged(updated)
                     }
@@ -841,6 +847,7 @@ private fun PdfFreedomApp() {
     var searching by remember { mutableStateOf(false) }
     var pageNote by remember { mutableStateOf("") }
     var drawingEnabled by remember { mutableStateOf(false) }
+    var drawingStraightLine by remember { mutableStateOf(false) }
     var pageStrokes by remember { mutableStateOf<List<DrawingStroke>>(emptyList()) }
     var pageHighlights by remember { mutableStateOf<List<PageHighlight>>(emptyList()) }
     var highlightingEnabled by remember { mutableStateOf(false) }
@@ -1451,6 +1458,7 @@ private fun PdfFreedomApp() {
                                     enabled = drawingEnabled,
                                     selectedColorArgb = drawingColor,
                                     selectedWidthDp = drawingWidth,
+                                    straightLine = drawingStraightLine,
                                     onStrokesChanged = { updated ->
                                         pageStrokes = updated
                                         selectedUri?.let { uri ->
@@ -2086,7 +2094,30 @@ private fun PdfFreedomApp() {
                                 text = { Text(if (drawingEnabled) (if (english) "Stop drawing" else "Oprește desenul") else (if (english) "Draw on PDF" else "Desenează în PDF")) },
                                 onClick = {
                                     drawingEnabled = !drawingEnabled
-                                    if (drawingEnabled) highlightingEnabled = false
+                                    if (drawingEnabled) {
+                                        highlightingEnabled = false
+                                        drawingStraightLine = false
+                                    }
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Underline text (draw a straight line)" else "Subliniază textul (linie dreaptă)") },
+                                onClick = {
+                                    drawingEnabled = true
+                                    highlightingEnabled = false
+                                    drawingStraightLine = true
+                                    drawingColor = 0xFF1565C0.toInt()
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Strike through text (draw a straight line)" else "Taie textul cu o linie") },
+                                onClick = {
+                                    drawingEnabled = true
+                                    highlightingEnabled = false
+                                    drawingStraightLine = true
+                                    drawingColor = 0xFFD32F2F.toInt()
                                     fullScreenMenuExpanded = false
                                 }
                             )
