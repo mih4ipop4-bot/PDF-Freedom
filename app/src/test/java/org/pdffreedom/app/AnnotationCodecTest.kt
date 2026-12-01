@@ -18,8 +18,8 @@ class AnnotationCodecTest {
 
     @Test
     fun splitPageRangesSupportSplitAfterFirstAndPenultimatePages() {
-        assertEquals(0..0 to 1..3, splitPageRanges(pageCount = 4, pageIndex = 0))
-        assertEquals(0..2 to 3..3, splitPageRanges(pageCount = 4, pageIndex = 2))
+        assertEquals(Pair(0..0, 1..3), splitPageRanges(pageCount = 4, pageIndex = 0))
+        assertEquals(Pair(0..2, 3..3), splitPageRanges(pageCount = 4, pageIndex = 2))
     }
 
     @Test
