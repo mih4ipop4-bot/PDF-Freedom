@@ -7,6 +7,21 @@ import org.junit.Test
 
 class AnnotationCodecTest {
     @Test
+    fun ocrSnippetFindsRomanianLineWithoutDiacriticsInQuery() {
+        assertEquals(
+            "Știință și învățământ în România",
+            matchingSearchSnippet("Prima linie\nȘtiință și învățământ în România\nUltima linie", "stiinta invatamant")
+        )
+    }
+
+    @Test
+    fun ocrSnippetTruncatesLongLinesAndRejectsBlankQueries() {
+        val longLine = "ș".repeat(150)
+        assertEquals(120, matchingSearchSnippet(longLine, "s", 120).length)
+        assertEquals("", matchingSearchSnippet("Text recognizat", ""))
+    }
+
+    @Test
     fun searchMatchesRomanianTextWithOrWithoutDiacritics() {
         assertTrue(matchesSearchQuery("Știință și învățământ", "stiinta si invatamant"))
         assertTrue(matchesSearchQuery("Țară, măreț și cățel", "tara maret si catel"))
