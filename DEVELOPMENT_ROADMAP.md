@@ -29,7 +29,7 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - [~] Teste unitare pentru împărțirea intervalelor și selecția imaginilor; încă lipsesc teste PDF end-to-end pe documente de probă pentru operațiile de pagină.
 
 ### 2. Adnotări profesionale și semnături desenate
-- [ ] Subliniere și tăiere cu linie.
+- [~] Subliniere și tăiere cu linie: adăugate instrumente de trasare a unei linii drepte peste text; sublinierea este albastră, tăierea cu linie este roșie. Se exportă ca trasee vectoriale în PDF; încă nu sunt adnotări PDF semantice de tip Underline/StrikeOut.
 - [ ] Notițe lipicioase și casete text.
 - [ ] Ștampile.
 - [ ] Desen cu stylus/deget și instrumente de adnotare coerente.
@@ -73,11 +73,11 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 ## Stare curentă
 
-- **Etapa activă:** Etapele 1 și 3 — editare/organizare PDF și căutare OCR în română.
+- **Etapa activă:** Etapele 1, 2 și 3 — editare/organizare PDF, adnotări și căutare OCR în română.
 - **Status:** În lucru — înlocuirea imaginilor XObject directe este implementată; căutarea fără diacritice și punctuație a fost corectată după ce CI a identificat un test prea strict. Corecția a trecut CI în runul `46598890049` (teste unitare, build APK și upload artifact).
-- **Ultima bază de cod:** commit `ae4bb65ec48edc3dc64c483bfcd6e16557c1f3b7` (normalizare căutare: diacritice și punctuație).
+- **Ultima bază de cod:** commit `d500e8b55fc787ab265f0cba157f3a4c27d3405b` (instrumente de linie dreaptă pentru subliniere/tăiere).
 - **Ultima verificare:** runul `46597367611` a trecut testele unitare și build-ul pentru înlocuirea imaginilor. După două rulări eșuate din cauza punctuației din expresia de test, corecția din commitul `ae4bb65ec48edc3dc64c483bfcd6e16557c1f3b7` a trecut complet în runul `46598890049` (teste unitare, build APK și upload artifact). Nu există testare pe dispozitiv fizic.
-- **Următorul pas:** teste PDF end-to-end pentru operațiile de pagină și extinderea instrumentelor de adnotare (subliniere/tăiere cu linie).
+- **Următorul pas:** confirmarea CI pentru noile instrumente de linie; apoi teste PDF end-to-end și adăugarea casetelor text/ștampilelor.
 
 ## Jurnal de progres
 
@@ -99,3 +99,5 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - Infrastructură: dezactivată anularea automată a rulărilor CI concurente (`cancel-in-progress: false`), deoarece commiturile succesive de cod și jurnal anulau testarea build-ului anterior. Commit: `522a240b8362e8515cb2e681fd649292055ab02d`.
 
 - Corecție CI: testul de căutare românească a arătat că virgula dintre cuvinte împiedica potrivirea expresiei fără punctuație. Normalizarea elimină acum semnele de punctuație și compactează spațiile, pe lângă diacritice. Commit: `ae4bb65ec48edc3dc64c483bfcd6e16557c1f3b7`. CI run `46598890049` a trecut (teste unitare și build APK).
+
+- Etapa 2: adăugate instrumente de subliniere și tăiere cu linie în meniul fullscreen. Utilizatorul trasează o linie dreaptă peste zona de text; liniile sunt salvate împreună cu celelalte desene și exportate vectorial în PDF. Commit: `d500e8b55fc787ab265f0cba157f3a4c27d3405b`. CI run `46599328289` este în așteptare; runul precedent pentru actualizarea roadmap-ului `46599201223` rulează.
