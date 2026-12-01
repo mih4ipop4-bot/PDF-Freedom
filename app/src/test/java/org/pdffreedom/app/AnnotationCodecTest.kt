@@ -178,4 +178,22 @@ class AnnotationCodecTest {
         assertEquals(stamps, decodePageStamps(encodePageStamps(stamps)))
         assertEquals(listOf("Approved"), decodePageStamps("Approved|Unknown|"))
     }
+    @Test
+    fun pageTextBoxesRoundTripUnicodeAndCoordinates() {
+        val original = listOf(
+            PageTextBox("Știință, PDF | notiță\nlinie nouă", 0.12f, 0.34f),
+            PageTextBox("Text box", 0.5f, 0.6f)
+        )
+
+        assertEquals(original, decodePageTextBoxes(encodePageTextBoxes(original)))
+    }
+
+    @Test
+    fun pageTextBoxDecoderClampsCoordinatesAndIgnoresMalformedEntries() {
+        val encoded = encodePageTextBoxes(listOf(PageTextBox("Out of bounds", -1f, 2f)))
+        val decoded = decodePageTextBoxes(encoded)
+
+        assertEquals(listOf(PageTextBox("Out of bounds", 0f, 1f)), decoded)
+        assertTrue(decodePageTextBoxes("broken|0.1,NaN,not-base64").isEmpty())
+    }
 }
