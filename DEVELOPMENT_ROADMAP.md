@@ -34,7 +34,7 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - [~] Ștampile PDF standard: adăugate în meniul fullscreen ștampilele Approved, Draft și Confidential; sunt salvate per pagină și exportate ca adnotări PDF Rubber Stamp. Codec-ul are teste unitare; CI a trecut în runul `46632503095`.
 - [~] Semnătură desenată cu degetul/stylusul: zonă Canvas în dialog, desen în mai multe trasee, salvare per pagină și export în PDF ca imagine PNG. Teste codec pentru trasee separate și coordonate; CI pentru această implementare este în curs.
 - [~] Semnătură tipărită: dialog pentru nume/semnătură, salvare persistentă per pagină și export ca imagine PNG încorporată în PDF, cu aspect cursiv. Teste codec pentru Unicode, coordonate și intrări invalide adăugate; CI run `46634298631` este în curs.
-- [~] Salvare și export al adnotărilor: desene, evidențieri, ștampile, notițe, casete text și semnături sunt persistate per pagină și incluse la export; rămân teste end-to-end cu PDF-uri de probă și verificarea rezultatului în cititoare PDF externe.
+- [~] Salvare și export al adnotărilor: desene, evidențieri, ștampile, notițe, casete text și semnături sunt persistate per pagină și incluse la export; rămân teste end-to-end cu PDF-uri de probă și verificarea rezultatului în cititoare PDF externe. Previzualizare în pagină adăugată pentru semnături, casete text, ștampile și notițe; validarea CI este în curs.
 
 ### 3. OCR în limba română
 - [~] OCR pentru documente scanate și fotografii: căutarea OCR ML Kit Latin exista deja; potrivirea căutării a fost extinsă să ignore diacriticele românești.
@@ -74,10 +74,10 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 ## Stare curentă
 
 - **Etapa activă:** Etapele 1, 2 și 3 — editare/organizare PDF, adnotări și căutare OCR în română.
-- **Status:** În lucru — căutarea românească, instrumentele de linie dreaptă, notițele lipicioase, ștampilele PDF și casetele text au trecut CI. Semnătura tipărită a trecut testele unitare, build-ul APK și upload-ul artifact în CI run `46634298631`; semnătura desenată este implementată și așteaptă validarea CI.
-- **Ultima bază de cod:** commit `972d217f43f35fd34a3349b474ad296aec7e117a` (previzualizare semnătură pe pagină).
+- **Status:** În lucru — funcțiile de adnotare sunt implementate și trec CI pe etape individuale. Previzualizarea semnăturilor a trecut CI în run `46636006903`; previzualizarea casetelor text, ștampilelor și notițelor a fost adăugată în commit `76e412abcf6fd48769435320524857fc405387fb`, iar CI run `46640252692` este în așteptare.
+- **Ultima bază de cod:** commit `76e412abcf6fd48769435320524857fc405387fb` (previzualizare adnotări în pagină).
 - **Ultima verificare:** runul `46636006903` a trecut testele unitare, build-ul `assembleDebug` și upload-ul APK pentru previzualizarea semnăturii; runul `46635347274` a validat semnătura desenată. Runul `46634298631` a validat semnătura tipărită. Runul `46633624355` a validat casetele text Unicode. Runul `46633302185` a validat prima versiune a casetelor text; runul `46632789246` a validat ștampilele PDF; runul `46631714179` a validat notițele lipicioase. Nu există testare pe dispozitiv fizic.
-- **Următorul pas:** validarea CI pentru previzualizare; apoi îmbunătățirea previzualizării pentru toate tipurile de adnotări și teste PDF end-to-end.
+- **Următorul pas:** confirmarea CI pentru previzualizarea tuturor tipurilor de adnotări; apoi adăugarea testelor de export PDF end-to-end și verificarea structurii/numărului de adnotări în PDF-ul rezultat.
 
 ## Jurnal de progres
 
@@ -118,3 +118,5 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - Etapa 2: adăugată previzualizarea semnăturilor salvate direct peste pagina PDF, în modul standard și fullscreen. Previzualizarea redă traseele desenate separat și textul în font cursiv; poziția este derivată din coordonatele normalizate salvate. Commit `972d217f43f35fd34a3349b474ad296aec7e117a`; CI run `46636006903` a trecut testele unitare, build-ul APK și upload-ul artifact. Testarea vizuală pe dispozitiv și verificarea exportului în cititoare PDF externe rămân necesare.
 
 - Validare previzualizare semnătură: CI run `46636006903` a trecut integral testele unitare, `assembleDebug` și upload-ul APK. Commit validat `972d217f43f35fd34a3349b474ad296aec7e117a`. Verificarea vizuală pe dispozitiv și potrivirea exactă a poziției în PDF exportat rămân de făcut.
+
+- Etapa 2: adăugată previzualizarea în pagină pentru casete text, ștampile Approved/Draft/Confidential și notițe lipicioase, atât în cititorul standard, cât și fullscreen. Pozițiile casetelor text urmează coordonatele normalizate folosite la export; ștampilele și notițele au reprezentări vizuale pe pagină. Commit `76e412abcf6fd48769435320524857fc405387fb`; CI run `46640252692` este în așteptare. Previzualizarea nu înlocuiește verificarea PDF-ului exportat într-un cititor extern.
