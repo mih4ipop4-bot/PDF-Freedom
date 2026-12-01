@@ -396,7 +396,7 @@ private data class PdfSearchResult(val pageIndex: Int, val snippet: String)
 internal data class DrawingStroke(val points: List<Offset>, val colorArgb: Int, val widthDp: Float)
 internal data class PageHighlight(val left: Float, val top: Float, val right: Float, val bottom: Float)
 internal data class PageTextBox(val text: String, val left: Float, val top: Float)
-internal data class PageSignature(val text: String, val left: Float, val top: Float)
+internal data class PageSignature(val text: String, val left: Float, val top: Float, val points: List<Offset> = emptyList())
 
 internal fun normalizeSearchText(value: String): String {
     val decomposed = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
@@ -598,15 +598,25 @@ private fun PdfDrawingOverlay(
 
 internal fun encodePageSignatures(items: List<PageSignature>): String = items.joinToString("|") { item ->
     val encoded = java.util.Base64.getEncoder().encodeToString(item.text.toByteArray(Charsets.UTF_8))
-    "${item.left},${item.top},${encoded}"
+    val points = item.points.joinToString(";") { point -> "${point.x.coerceIn(0f, 1f)}:${point.y.coerceIn(0f, 1f)}" }
+    "${item.left},${item.top},${encoded},${points}"
 }
 internal fun decodePageSignatures(encoded: String): List<PageSignature> = encoded.split("|").mapNotNull { item ->
-    val parts = item.split(",", limit = 3)
-    if (parts.size != 3) null else runCatching {
+    val parts = item.split(",", limit = 4)
+    if (parts.size < 3) null else runCatching {
         val left = parts[0].toFloat().coerceIn(0f, 1f)
         val top = parts[1].toFloat().coerceIn(0f, 1f)
         val text = String(java.util.Base64.getDecoder().decode(parts[2]), Charsets.UTF_8).trim()
-        if (text.isBlank() || text.length > 120) null else PageSignature(text, left, top)
+        val points = parts.getOrNull(3).orEmpty().split(";").mapNotNull { pair ->
+            val coordinates = pair.split(":", limit = 2)
+            if (coordinates.size != 2) null else runCatching {
+                val x = coordinates[0].toFloat()
+                val y = coordinates[1].toFloat()
+                if (!x.isFinite() || !y.isFinite()) null else Offset(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
+            }.getOrNull()
+        }.take(2000)
+        if ((text.isBlank() && points.isEmpty()) || text.length > 120) null
+        else PageSignature(text, left, top, points)
     }.getOrNull()
 }
 
@@ -715,11 +725,11 @@ private fun renderSignaturePng(text: String): Triple<ByteArray, Int, Int> {
         typeface = android.graphics.Typeface.create("cursive", android.graphics.Typeface.ITALIC)
     }
     val bounds = android.graphics.Rect()
-    paint.getTextBounds(text, 0, text.length, bounds)
-    val bitmapHeight = (bounds.height() + 70).coerceIn(120, 240)
+    if (text.isNotBlank()) paint.getTextBounds(text, 0, text.length, bounds)
+    val bitmapHeight = if (text.isBlank()) 300 else (bounds.height() + 70).coerceIn(120, 240)
     val bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(bitmap)
-    canvas.drawText(text, 20f, bitmapHeight - 38f, paint)
+    if (text.isNotBlank()) canvas.drawText(text, 20f, bitmapHeight - 38f, paint)
     val output = java.io.ByteArrayOutputStream()
     bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
     bitmap.recycle()
@@ -804,6 +814,37 @@ private fun exportAnnotatedPdf(
             }
             signatures[pageIndex].orEmpty().forEach { signature ->
                 val rendered = renderSignaturePng(signature.text)
+                if (signature.points.isNotEmpty()) {
+                    val signatureBitmap = Bitmap.createBitmap(rendered.second, rendered.third, Bitmap.Config.ARGB_8888)
+                    val signatureCanvas = android.graphics.Canvas(signatureBitmap)
+                    val signaturePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.rgb(18, 54, 95)
+                        style = android.graphics.Paint.Style.STROKE
+                        strokeWidth = 12f
+                        strokeCap = android.graphics.Paint.Cap.ROUND
+                        strokeJoin = android.graphics.Paint.Join.ROUND
+                    }
+                    val signaturePath = android.graphics.Path()
+                    signature.points.forEachIndexed { index, point ->
+                        val x = 28f + point.x.coerceIn(0f, 1f) * (rendered.second - 56f)
+                        val y = 28f + point.y.coerceIn(0f, 1f) * (rendered.third - 56f)
+                        if (index == 0) signaturePath.moveTo(x, y) else signaturePath.lineTo(x, y)
+                    }
+                    signatureCanvas.drawPath(signaturePath, signaturePaint)
+                    val output = java.io.ByteArrayOutputStream()
+                    signatureBitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                    signatureBitmap.recycle()
+                    val image = com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject.createFromByteArray(
+                        document, output.toByteArray(), "drawn-signature"
+                    )
+                    val imageWidth = box.width * 0.48f
+                    val imageHeight = imageWidth * rendered.third / rendered.second.toFloat()
+                    val left = box.lowerLeftX + signature.left.coerceIn(0f, 1f) * (box.width - imageWidth).coerceAtLeast(0f)
+                    val bottom = box.lowerLeftY + (1f - signature.top.coerceIn(0f, 1f)) * (box.height - imageHeight).coerceAtLeast(0f)
+                    com.tom_roush.pdfbox.pdmodel.PDPageContentStream(
+                        document, page, com.tom_roush.pdfbox.pdmodel.PDPageContentStream.AppendMode.APPEND, true, true
+                    ).use { stream -> stream.drawImage(image, left, bottom, imageWidth, imageHeight) }
+                } else {
                 val image = com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject.createFromByteArray(
                     document,
                     rendered.first,
@@ -824,6 +865,7 @@ private fun exportAnnotatedPdf(
                     true,
                     true
                 ).use { stream -> stream.drawImage(image, left, bottom, imageWidth, imageHeight) }
+                }
             }
             textBoxes[pageIndex].orEmpty().forEach { textBox ->
                 val rendered = renderTextBoxPng(textBox.text)
@@ -1012,6 +1054,7 @@ private fun PdfFreedomApp() {
     var pageTextBoxes by remember { mutableStateOf<List<PageTextBox>>(emptyList()) }
     var signatureDialogVisible by remember { mutableStateOf(false) }
     var signatureDraft by remember { mutableStateOf("") }
+    var signatureDrawing by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var pageSignatures by remember { mutableStateOf<List<PageSignature>>(emptyList()) }
     var drawingEnabled by remember { mutableStateOf(false) }
     var drawingStraightLine by remember { mutableStateOf(false) }
@@ -2359,6 +2402,7 @@ private fun PdfFreedomApp() {
                                 enabled = !loading,
                                 onClick = {
                                     signatureDraft = ""
+                                    signatureDrawing = emptyList()
                                     signatureDialogVisible = true
                                     fullScreenMenuExpanded = false
                                 }
@@ -2689,27 +2733,63 @@ private fun PdfFreedomApp() {
     if (signatureDialogVisible) {
         Dialog(onDismissRequest = { signatureDialogVisible = false }) {
             Card(shape = RoundedCornerShape(24.dp)) {
-                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(if (english) "Typed signature" else "Semnătură text", style = MaterialTheme.typography.titleLarge)
+                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(if (english) "Draw or type a signature" else "Desenează sau scrie semnătura", style = MaterialTheme.typography.titleLarge)
                     OutlinedTextField(
                         value = signatureDraft,
                         onValueChange = { signatureDraft = it.take(120) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text(if (english) "Name or signature" else "Nume sau semnătură") }
+                        label = { Text(if (english) "Optional typed signature" else "Semnătură text (opțional)") }
                     )
-                    Text(
-                        if (english) "The signature will be added to the current page and embedded in the exported PDF." else "Semnătura va fi adăugată pe pagina curentă și inclusă în PDF-ul exportat.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Text(if (english) "Draw with your finger or stylus:" else "Desenează cu degetul sau stylusul:", style = MaterialTheme.typography.bodySmall)
+                    Canvas(
+                        Modifier.fillMaxWidth().height(150.dp)
+                            .background(Color(0xFFF8FAFC), RoundedCornerShape(12.dp))
+                            .pointerInput(signatureDrawing) {
+                                detectDragGestures(
+                                    onDragStart = { start ->
+                                        signatureDrawing = signatureDrawing + Offset(
+                                            (start.x / size.width).coerceIn(0f, 1f),
+                                            (start.y / size.height).coerceIn(0f, 1f)
+                                        )
+                                    },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        signatureDrawing = signatureDrawing + Offset(
+                                            (change.position.x / size.width).coerceIn(0f, 1f),
+                                            (change.position.y / size.height).coerceIn(0f, 1f)
+                                        )
+                                    }
+                                )
+                            }
+                    ) {
+                        if (signatureDrawing.isNotEmpty()) {
+                            val path = Path()
+                            signatureDrawing.forEachIndexed { index, point ->
+                                val x = point.x * size.width
+                                val y = point.y * size.height
+                                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                            }
+                            drawPath(path, Color(0xFF12365F), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        androidx.compose.material3.TextButton(onClick = { signatureDrawing = emptyList() }) {
+                            Text(if (english) "Clear drawing" else "Șterge desenul")
+                        }
                         androidx.compose.material3.TextButton(onClick = { signatureDialogVisible = false }) {
                             Text(if (english) "Cancel" else "Anulează")
                         }
                         androidx.compose.material3.TextButton(
-                            enabled = signatureDraft.isNotBlank() && selectedUri != null,
+                            enabled = (signatureDraft.isNotBlank() || signatureDrawing.size > 1) && selectedUri != null,
                             onClick = {
-                                val next = pageSignatures + PageSignature(signatureDraft.trim(), 0.12f, (0.72f - pageSignatures.size * 0.1f).coerceAtLeast(0.12f))
+                                val next = pageSignatures + PageSignature(
+                                    signatureDraft.trim(),
+                                    0.12f,
+                                    (0.72f - pageSignatures.size * 0.1f).coerceAtLeast(0.12f),
+                                    signatureDrawing
+                                )
                                 pageSignatures = next
                                 selectedUri?.let { uri ->
                                     preferences.edit().putString(
@@ -2720,7 +2800,7 @@ private fun PdfFreedomApp() {
                                 exportStatus = if (english) "Signature added. Export the annotated PDF to apply it." else "Semnătura a fost adăugată. Exportă PDF-ul adnotat pentru aplicare."
                                 signatureDialogVisible = false
                             }
-                        ) { Text(if (english) "Add signature" else "Adaugă semnătura") }
+                        ) { Text(if (english) "Add signature" else "Adaugă") }
                     }
                 }
             }
