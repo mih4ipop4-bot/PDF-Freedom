@@ -121,6 +121,28 @@ private fun exportPdfWithCurrentPageRotated(
     }
 }
 
+private fun exportSinglePagePdf(
+    context: android.content.Context,
+    sourceUri: Uri,
+    destinationUri: Uri,
+    pageIndex: Int
+) {
+    com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+    val input = context.contentResolver.openInputStream(sourceUri)
+        ?: throw IllegalStateException("Unable to open source PDF")
+    input.use { stream ->
+        com.tom_roush.pdfbox.pdmodel.PDDocument.load(stream).use { source ->
+            require(pageIndex in 0 until source.numberOfPages) { "Page is out of range" }
+            com.tom_roush.pdfbox.pdmodel.PDDocument().use { extracted ->
+                extracted.importPage(source.getPage(pageIndex))
+                val output = context.contentResolver.openOutputStream(destinationUri, "w")
+                    ?: throw IllegalStateException("Unable to create destination PDF")
+                output.use { extracted.save(it) }
+            }
+        }
+    }
+}
+
 private fun exportPdfWithPageOperation(
     context: android.content.Context,
     sourceUri: Uri,
@@ -610,6 +632,7 @@ private fun PdfFreedomApp() {
     var fullScreenReader by remember { mutableStateOf(false) }
     var fullScreenMenuExpanded by remember { mutableStateOf(false) }
     var pendingPageOperation by remember { mutableStateOf("delete") }
+    var extractPagePending by remember { mutableStateOf(false) }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
     val preferences = remember { context.getSharedPreferences("pdf_freedom_reader", android.content.Context.MODE_PRIVATE) }
@@ -705,6 +728,28 @@ private fun PdfFreedomApp() {
                     if (english) "Page operation failed. The original PDF was not changed." else "Operația asupra paginii a eșuat. PDF-ul original nu a fost modificat."
                 }
             }
+        }
+    }
+
+    val extractPagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { destinationUri: Uri? ->
+        val sourceUri = selectedUri
+        if (destinationUri != null && sourceUri != null && extractPagePending) {
+            exportStatus = if (english) "Extracting page…" else "Se extrage pagina…"
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { exportSinglePagePdf(context, sourceUri, destinationUri, currentPage) }
+                }
+                exportStatus = if (result.isSuccess) {
+                    if (english) "Page extracted to a new PDF." else "Pagina a fost extrasă într-un PDF nou."
+                } else {
+                    if (english) "Page extraction failed." else "Extragerea paginii a eșuat."
+                }
+                extractPagePending = false
+            }
+        } else {
+            extractPagePending = false
         }
     }
 
@@ -1537,6 +1582,17 @@ private fun PdfFreedomApp() {
                                     val name = selectedUri?.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
                                     val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
                                     rotatePagePicker.launch("${base}_rotated_page_${currentPage + 1}.pdf")
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Extract current page to new PDF" else "Extrage pagina curentă în PDF nou") },
+                                enabled = !loading,
+                                onClick = {
+                                    extractPagePending = true
+                                    val name = selectedUri?.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
+                                    val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
+                                    extractPagePicker.launch("${base}_page_${currentPage + 1}.pdf")
                                     fullScreenMenuExpanded = false
                                 }
                             )
