@@ -419,7 +419,7 @@ internal fun matchingSearchSnippet(text: String, query: String, maxLength: Int =
         ?.trim()
         .orEmpty()
     return if (matchingLine.length > maxLength) {
-        matchingLine.take(maxLength - 3) + "…"
+        matchingLine.take(maxLength - 1) + "…"
     } else matchingLine
 }
 
