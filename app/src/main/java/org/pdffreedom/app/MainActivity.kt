@@ -26,6 +26,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -2704,27 +2705,29 @@ private fun PdfFreedomApp() {
                         .padding(5.dp)
                         .clipToBounds()
                         .pointerInput(currentPage, pageCount, loading, zoom, drawingEnabled, highlightingEnabled) {
-                            if (zoom <= 1.01f && !drawingEnabled && !highlightingEnabled) {
-                                var dragDistance = 0f
-                                detectHorizontalDragGestures(
-                                    onDragStart = { dragDistance = 0f },
-                                    onHorizontalDrag = { change, amount ->
-                                        dragDistance += amount
-                                        change.consume()
-                                    },
-                                    onDragEnd = {
-                                        val threshold = maxOf(36.dp.toPx(), size.width * 0.075f)
-                                        if (kotlin.math.abs(dragDistance) >= threshold && !loading) {
-                                            val nextPage = if (dragDistance < 0f) currentPage + 1 else currentPage - 1
-                                            if (nextPage in 0 until pageCount) selectedUri?.let { loadPage(it, nextPage) }
+                            var accumulatedHorizontalPan = 0f
+                            var pageTurnTriggered = false
+                            detectTransformGestures { _, pan, zoomChange, _ ->
+                                if (zoomChange != 1f) {
+                                    zoom = (zoom * zoomChange).coerceIn(1f, 5f)
+                                }
+                                // A one-finger horizontal pan turns pages at 100% zoom;
+                                // multi-touch pinch continues to control zoom.
+                                if (zoom <= 1.01f && !drawingEnabled && !highlightingEnabled &&
+                                    kotlin.math.abs(zoomChange - 1f) < 0.015f && !pageTurnTriggered
+                                ) {
+                                    accumulatedHorizontalPan += pan.x
+                                    val threshold = maxOf(42.dp.toPx(), size.width * 0.09f)
+                                    if (kotlin.math.abs(accumulatedHorizontalPan) >= threshold && !loading) {
+                                        val nextPage = if (accumulatedHorizontalPan < 0f) currentPage + 1 else currentPage - 1
+                                        if (nextPage in 0 until pageCount) {
+                                            pageTurnTriggered = true
+                                            selectedUri?.let { loadPage(it, nextPage) }
                                         }
-                                        dragDistance = 0f
-                                    },
-                                    onDragCancel = { dragDistance = 0f }
-                                )
+                                    }
+                                }
                             }
-                        }
-                        .transformable(state = zoomState),
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     preview?.let { pageBitmap ->
