@@ -147,6 +147,12 @@ private fun mergePdfDocuments(
     }
 }
 
+internal fun splitPageRanges(pageCount: Int, pageIndex: Int): Pair<IntRange, IntRange> {
+    require(pageCount >= 2) { "A PDF needs at least two pages to split" }
+    require(pageIndex in 0 until pageCount - 1) { "Choose a page before the final page" }
+    return (0..pageIndex) to (pageIndex + 1 until pageCount)
+}
+
 private fun splitPdfAfterPage(
     context: android.content.Context,
     sourceUri: Uri,
@@ -159,15 +165,11 @@ private fun splitPdfAfterPage(
         ?: throw IllegalStateException("Unable to open source PDF")
     input.use { stream ->
         com.tom_roush.pdfbox.pdmodel.PDDocument.load(stream).use { source ->
-            require(pageIndex in 0 until source.numberOfPages - 1) {
-                "Choose a page before the final page"
-            }
+            val (firstRange, secondRange) = splitPageRanges(source.numberOfPages, pageIndex)
             com.tom_roush.pdfbox.pdmodel.PDDocument().use { first ->
                 com.tom_roush.pdfbox.pdmodel.PDDocument().use { second ->
-                    for (index in 0..pageIndex) first.importPage(source.getPage(index))
-                    for (index in pageIndex + 1 until source.numberOfPages) {
-                        second.importPage(source.getPage(index))
-                    }
+                    firstRange.forEach { index -> first.importPage(source.getPage(index)) }
+                    secondRange.forEach { index -> second.importPage(source.getPage(index)) }
                     val firstOutput = context.contentResolver.openOutputStream(firstDestinationUri, "w")
                         ?: throw IllegalStateException("Unable to create first PDF part")
                     firstOutput.use { first.save(it) }
