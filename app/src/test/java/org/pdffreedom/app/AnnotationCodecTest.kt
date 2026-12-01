@@ -214,4 +214,35 @@ class AnnotationCodecTest {
         assertTrue(decodePageSignatures("broken|0.1,0.2,not-base64").isEmpty())
         assertTrue(decodePageSignatures(encodePageSignatures(listOf(PageSignature("x".repeat(121), 0.1f, 0.2f)))).isEmpty())
     }
+    @Test
+    fun drawnSignatureRoundTripsMultipleStrokesAndClampsCoordinates() {
+        val original = listOf(
+            PageSignature(
+                "",
+                0.12f,
+                0.72f,
+                listOf(
+                    Offset(0.1f, 0.2f),
+                    Offset(0.3f, 0.4f),
+                    Offset(-1f, -1f),
+                    Offset(0.7f, 0.8f)
+                )
+            )
+        )
+        assertEquals(original, decodePageSignatures(encodePageSignatures(original)))
+
+        val outOfBounds = encodePageSignatures(
+            listOf(PageSignature("", 0.2f, 0.3f, listOf(Offset(-4f, 2f))))
+        )
+        assertEquals(
+            listOf(PageSignature("", 0.2f, 0.3f, listOf(Offset(0f, 1f)))),
+            decodePageSignatures(outOfBounds)
+        )
+    }
+
+    @Test
+    fun drawnSignatureDecoderRejectsEmptyAndMalformedPaths() {
+        assertTrue(decodePageSignatures(encodePageSignatures(listOf(PageSignature("", 0.1f, 0.2f)))).isEmpty())
+        assertTrue(decodePageSignatures("0.1,0.2,,bad:NaN").isEmpty())
+    }
 }
