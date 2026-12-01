@@ -152,8 +152,10 @@ private fun insertImageIntoPdfPage(
     sourcePdfUri: Uri,
     imageUri: Uri,
     destinationUri: Uri,
-    pageIndex: Int
+    pageIndex: Int,
+    maxPageFraction: Float
 ) {
+    require(maxPageFraction in 0.1f..0.8f) { "Image scale is out of range" }
     com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
     val imageBytes = context.contentResolver.openInputStream(imageUri)?.use { it.readBytes() }
         ?: throw IllegalStateException("Unable to read selected image")
@@ -167,8 +169,8 @@ private fun insertImageIntoPdfPage(
             val image = com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
                 .createFromByteArray(document, imageBytes, "inserted-image")
             val bounds = page.mediaBox
-            val maxWidth = bounds.width * 0.4f
-            val maxHeight = bounds.height * 0.4f
+            val maxWidth = bounds.width * maxPageFraction
+            val maxHeight = bounds.height * maxPageFraction
             val scale = minOf(maxWidth / image.width, maxHeight / image.height)
             val width = image.width * scale
             val height = image.height * scale
@@ -742,6 +744,8 @@ private fun PdfFreedomApp() {
     var pendingImageUri by remember { mutableStateOf<Uri?>(null) }
     var pendingImagePdfUri by remember { mutableStateOf<Uri?>(null) }
     var pendingImagePageIndex by remember { mutableIntStateOf(0) }
+    var imageSettingsVisible by remember { mutableStateOf(false) }
+    var imageScalePercent by remember { mutableFloatStateOf(40f) }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
     val preferences = remember { context.getSharedPreferences("pdf_freedom_reader", android.content.Context.MODE_PRIVATE) }
@@ -851,7 +855,7 @@ private fun PdfFreedomApp() {
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
                     runCatching {
-                        insertImageIntoPdfPage(context, pdfUri, imageUri, destinationUri, pageIndex)
+                        insertImageIntoPdfPage(context, pdfUri, imageUri, destinationUri, pageIndex, imageScalePercent / 100f)
                     }
                 }
                 exportStatus = if (result.isSuccess) {
@@ -878,7 +882,8 @@ private fun PdfFreedomApp() {
             pendingImagePageIndex = currentPage
             val name = pdfUri.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
             val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
-            insertImageSavePicker.launch("${base}_with_image.pdf")
+            imageScalePercent = 40f
+            imageSettingsVisible = true
         }
     }
 
@@ -1719,6 +1724,53 @@ private fun PdfFreedomApp() {
                         }
                     }
                     Spacer(Modifier.height(8.dp))
+                }
+            }
+        }
+    }
+
+    if (imageSettingsVisible) {
+        Dialog(
+            onDismissRequest = {
+                imageSettingsVisible = false
+                pendingImageUri = null
+                pendingImagePdfUri = null
+            }
+        ) {
+            Card(shape = RoundedCornerShape(24.dp)) {
+                Column(
+                    Modifier.padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(if (english) "Image size" else "Dimensiune imagine", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        if (english) "Maximum image size: ${imageScalePercent.toInt()}% of the page. The image keeps its proportions."
+                        else "Dimensiune maximă: ${imageScalePercent.toInt()}% din pagină. Imaginea își păstrează proporțiile."
+                    )
+                    androidx.compose.material3.Slider(
+                        value = imageScalePercent,
+                        onValueChange = { imageScalePercent = it },
+                        valueRange = 10f..80f,
+                        steps = 13
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                imageSettingsVisible = false
+                                pendingImageUri = null
+                                pendingImagePdfUri = null
+                            }
+                        ) { Text(if (english) "Cancel" else "Anulează") }
+                        Spacer(Modifier.weight(1f))
+                        Button(
+                            onClick = {
+                                val name = pendingImagePdfUri?.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
+                                val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
+                                imageSettingsVisible = false
+                                insertImageSavePicker.launch("${base}_with_image.pdf")
+                            }
+                        ) { Text(if (english) "Continue" else "Continuă") }
+                    }
                 }
             }
         }
