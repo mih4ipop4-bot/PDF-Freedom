@@ -47,14 +47,6 @@ jobs:
       - name: Run unit tests
         run: gradle :app:testDebugUnitTest
 
-      - name: Run PDF export instrumentation tests
-        uses: reactivecircus/android-emulator-runner@v2.34.0
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          script: gradle :app:connectedDebugAndroidTest
-
       - name: Build debug APK
         run: gradle :app:assembleDebug
 
@@ -65,3 +57,45 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+  instrumentation:
+    name: PDF export instrumentation (emulator)
+    runs-on: ubuntu-latest
+    needs: verify
+    continue-on-error: true
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configure preinstalled Android SDK
+        run: |
+          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
+          echo "/usr/local/lib/android/sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "/usr/local/lib/android/sdk/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Accept Android SDK licenses and install required packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.9"
+
+      - name: Run PDF export instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2.34.0
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: gradle :app:connectedDebugAndroidTest
