@@ -171,4 +171,11 @@ class AnnotationCodecTest {
             decodeHighlights("bad,0.2,0.3,0.4|0.1,NaN,0.5,0.6|0.2,0.2,0.2,0.8").isEmpty()
         )
     }
+    @Test
+    fun pageStampCodecKeepsSupportedStandardStampNamesOnly() {
+        val stamps = listOf("Approved", "Draft", "Confidential")
+
+        assertEquals(stamps, decodePageStamps(encodePageStamps(stamps)))
+        assertEquals(listOf("Approved"), decodePageStamps("Approved|Unknown|"))
+    }
 }
