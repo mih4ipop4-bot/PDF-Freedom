@@ -23,7 +23,7 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - [~] Rotire pagina curentă: implementată ca export al unei copii PDF în care pagina selectată este rotită cu 90°; CI a trecut, testarea pe dispozitiv și testele funcționale dedicate rămân de făcut.
 - [~] Ștergere și reordonare pagini: adăugate în meniul fullscreen ca exporturi într-o copie nouă; CI dedicat commitului de cod a fost anulat automat, deci funcțiile nu sunt încă validate.
 - [~] Extragere pagina curentă într-un PDF separat: implementată prin crearea unui document nou cu pagina selectată; verificarea CI este în așteptare.
-- [ ] Îmbinare PDF-uri.
+- [~] Îmbinare PDF-uri: adăugată selecția multiplă a fișierelor și exportul documentului combinat; verificarea CI este în așteptare.
 - [ ] Împărțire PDF.
 - [ ] Teste pentru operațiile de pagină și documente de probă.
 
@@ -74,9 +74,9 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 - **Etapa activă:** Etapa 1 — Editare PDF și organizarea paginilor.
 - **Status:** În lucru — a început implementarea operațiilor de organizare a paginilor.
-- **Ultima bază de cod:** commit `8031087c50084560876ab41f1da52acc9510b1e1` (extragerea paginii curente într-un PDF separat; include operațiile de ștergere și reordonare din commitul anterior).
-- **Ultima verificare:** CI pentru rotirea paginii a trecut în run `46593435793`. Runul pentru ștergere/reordonare `46594206213` a fost anulat automat; runul `46594250412` a validat commitul de actualizare a registrului, nu codul operațiilor. Nu există testare pe dispozitiv fizic.
-- **Următorul pas:** obținerea unei rulări CI complete pe ultimul cod; apoi îmbinare PDF-uri și teste dedicate pentru operațiile de pagină.
+- **Ultima bază de cod:** commit `778f1feff20adebc1d07c4a8d581a89dadf6522f` (îmbinare PDF-uri; include extragerea, ștergerea și reordonarea paginilor).
+- **Ultima verificare:** CI pentru extragerea paginii (run `46595235808`, commit `8031087c50084560876ab41f1da52acc9510b1e1`) era în desfășurare la ultima verificare; nu există încă rezultat CI pentru commitul de îmbinare și nici testare pe dispozitiv fizic.
+- **Următorul pas:** verificarea CI a operațiilor de extragere/îmbinare; apoi împărțire PDF și teste automate pentru transformările de pagini/documente.
 
 ## Jurnal de progres
 
@@ -86,4 +86,5 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 - Etapa 1: adăugată comanda „Rotește pagina 90° și salvează copia”. Operația nu modifică PDF-ul original; produce un PDF nou și rotește numai pagina selectată. Commit: `ec7e73ffe1c86b2e8f8c25651b67c2496bc93fbf`. CI a trecut în run `46593435793` (teste unitare și build APK); testarea pe dispozitiv rămâne necesară.
 - Etapa 1: adăugate comenzile de ștergere a paginii curente și mutare cu o poziție mai sus/jos. Fiecare creează o copie PDF și păstrează originalul. Commit: `1e3583fdcac58e5fa4ff8ee8cc49a3333fbc01d7`. Runul CI aferent a fost anulat automat înainte de teste.
-- Etapa 1: adăugată extragerea paginii curente într-un PDF nou, fără modificarea documentului sursă. Commit: `8031087c50084560876ab41f1da52acc9510b1e1`. CI în așteptare.
+- Etapa 1: adăugată extragerea paginii curente într-un PDF nou, fără modificarea documentului sursă. Commit: `8031087c50084560876ab41f1da52acc9510b1e1`. CI în curs la momentul actualizării.
+- Etapa 1: adăugată îmbinarea a două sau mai multe PDF-uri selectate prin selectorul de documente Android; rezultatul este salvat ca fișier nou. Commit: `778f1feff20adebc1d07c4a8d581a89dadf6522f`. CI în așteptare.
