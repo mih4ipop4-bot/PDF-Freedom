@@ -28,6 +28,8 @@ import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -82,6 +84,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -538,6 +541,58 @@ internal fun decodeStrokes(encoded: String): List<DrawingStroke> {
             }
         }
         points.takeIf { it.isNotEmpty() }?.let { DrawingStroke(it, color, width) }
+    }
+}
+
+@Composable
+private fun PdfSignaturePreview(signatures: List<PageSignature>) {
+    if (signatures.isEmpty()) return
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        signatures.forEach { signature ->
+            val signatureWidth = maxWidth * 0.48f
+            val signatureHeight = signatureWidth / 3f
+            Box(
+                Modifier
+                    .offset(
+                        x = (maxWidth - signatureWidth) * signature.left.coerceIn(0f, 1f),
+                        y = (maxHeight - signatureHeight) * signature.top.coerceIn(0f, 1f)
+                    )
+                    .width(signatureWidth)
+                    .height(signatureHeight)
+            ) {
+                if (signature.points.isNotEmpty()) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val path = Path()
+                        var hasPoint = false
+                        signature.points.forEachIndexed { index, point ->
+                            if (point.x == -1f && point.y == -1f) {
+                                hasPoint = false
+                            } else {
+                                val x = 28f / 900f * size.width + point.x.coerceIn(0f, 1f) * (size.width - 56f / 900f * size.width)
+                                val y = 28f / 300f * size.height + point.y.coerceIn(0f, 1f) * (size.height - 56f / 300f * size.height)
+                                if (!hasPoint || index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                hasPoint = true
+                            }
+                        }
+                        drawPath(
+                            path,
+                            Color(0xFF12365F),
+                            style = Stroke(width = 2.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+                        )
+                    }
+                }
+                if (signature.text.isNotBlank()) {
+                    Text(
+                        signature.text,
+                        modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp),
+                        color = Color(0xFF12365F),
+                        fontSize = 22.sp,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1706,6 +1761,7 @@ private fun PdfFreedomApp() {
                                     }
                                 )
                             }
+                            PdfSignaturePreview(pageSignatures)
                         }
                     }
                     OutlinedButton(
@@ -2630,6 +2686,7 @@ private fun PdfFreedomApp() {
                             }
                         )
                     }
+                    PdfSignaturePreview(pageSignatures)
                 }
 
                 // Editing actions stay reachable without leaving the page.
