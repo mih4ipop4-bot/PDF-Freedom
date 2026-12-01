@@ -43,6 +43,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material3.Button
 import androidx.compose.ui.window.Dialog
@@ -543,6 +544,7 @@ private fun PdfFreedomApp() {
     var exportStatus by remember { mutableStateOf<String?>(null) }
     var bookView by remember { mutableStateOf(false) }
     var fullScreenReader by remember { mutableStateOf(false) }
+    var fullScreenMenuExpanded by remember { mutableStateOf(false) }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
     val preferences = remember { context.getSharedPreferences("pdf_freedom_reader", android.content.Context.MODE_PRIVATE) }
@@ -646,6 +648,7 @@ private fun PdfFreedomApp() {
                 )
             }
             restoreBookmarks(uri)
+            fullScreenReader = true
             loadPage(uri, 0)
         }
     }
@@ -661,6 +664,7 @@ private fun PdfFreedomApp() {
             if (hasPermission) {
                 restoreBookmarks(savedUri)
                 val savedPage = preferences.getInt("last_opened_page", 0).coerceAtLeast(0)
+                fullScreenReader = true
                 loadPage(savedUri, savedPage)
             }
         }
@@ -1381,12 +1385,80 @@ private fun PdfFreedomApp() {
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
-                    OutlinedButton(
-                        onClick = { fullScreenReader = false },
-                        shape = RoundedCornerShape(22.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.7f))
-                    ) {
-                        Text(if (english) "Close" else "Închide", color = Color.White)
+                    Box {
+                        androidx.compose.material3.IconButton(
+                            onClick = { fullScreenMenuExpanded = true },
+                            modifier = Modifier
+                                .size(46.dp)
+                                .background(Color.White.copy(alpha = 0.20f), RoundedCornerShape(50))
+                                .border(1.dp, Color.White.copy(alpha = 0.72f), RoundedCornerShape(50))
+                        ) {
+                            androidx.compose.material3.Icon(
+                                Icons.Default.Menu,
+                                contentDescription = if (english) "Open reader menu" else "Deschide meniul cititorului",
+                                tint = Color.White,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = fullScreenMenuExpanded,
+                            onDismissRequest = { fullScreenMenuExpanded = false }
+                        ) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (drawingEnabled) (if (english) "Stop drawing" else "Oprește desenul") else (if (english) "Draw on PDF" else "Desenează în PDF")) },
+                                onClick = {
+                                    drawingEnabled = !drawingEnabled
+                                    if (drawingEnabled) highlightingEnabled = false
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (highlightingEnabled) (if (english) "Stop highlighting" else "Oprește evidențierea") else (if (english) "Highlight PDF" else "Evidențiază PDF-ul")) },
+                                onClick = {
+                                    highlightingEnabled = !highlightingEnabled
+                                    if (highlightingEnabled) drawingEnabled = false
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Undo last annotation" else "Anulează ultima adnotare") },
+                                onClick = {
+                                    if (drawingEnabled || pageStrokes.isNotEmpty()) {
+                                        pageStrokes = pageStrokes.dropLast(1)
+                                        selectedUri?.let { uri ->
+                                            preferences.edit().putString(
+                                                "draw_${documentStorageKey(uri.toString())}_${currentPage}",
+                                                encodeStrokes(pageStrokes)
+                                            ).apply()
+                                        }
+                                    } else if (pageHighlights.isNotEmpty()) {
+                                        pageHighlights = pageHighlights.dropLast(1)
+                                        selectedUri?.let { uri ->
+                                            preferences.edit().putString(
+                                                "highlight_${documentStorageKey(uri.toString())}_${currentPage}",
+                                                encodeHighlights(pageHighlights)
+                                            ).apply()
+                                        }
+                                    }
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Export annotated PDF" else "Exportă PDF cu adnotări") },
+                                onClick = {
+                                    val name = selectedUri?.lastPathSegment?.substringAfterLast('/') ?: "PDF"
+                                    exportPicker.launch(if (name.endsWith(".pdf", true)) "annotated_$name" else "annotated.pdf")
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Close reader" else "Închide cititorul") },
+                                onClick = {
+                                    fullScreenMenuExpanded = false
+                                    fullScreenReader = false
+                                }
+                            )
+                        }
                     }
                 }
 
