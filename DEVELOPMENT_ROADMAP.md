@@ -75,8 +75,8 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - **Etapa activă:** Etapa 1 — Editare PDF și organizarea paginilor.
 - **Status:** În lucru — a început implementarea operațiilor de organizare a paginilor.
 - **Ultima bază de cod:** commit `778f1feff20adebc1d07c4a8d581a89dadf6522f` (îmbinare PDF-uri; include extragerea, ștergerea și reordonarea paginilor).
-- **Ultima verificare:** CI pentru extragerea paginii (run `46595235808`, commit `8031087c50084560876ab41f1da52acc9510b1e1`) era în desfășurare la ultima verificare; nu există încă rezultat CI pentru commitul de îmbinare și nici testare pe dispozitiv fizic.
-- **Următorul pas:** verificarea CI a operațiilor de extragere/îmbinare; apoi împărțire PDF și teste automate pentru transformările de pagini/documente.
+- **Ultima verificare:** rulările anterioare au fost anulate deoarece workflow-ul folosea `cancel-in-progress: true`. Configurația a fost corectată în commitul `522a240b8362e8515cb2e681fd649292055ab02d`, astfel încât push-urile succesive să nu mai anuleze verificările active. Rezultatul CI pentru noul cod trebuie confirmat; nu există testare pe dispozitiv fizic.
+- **Următorul pas:** verificarea CI completă pentru extragere/îmbinare; apoi împărțire PDF și teste automate pentru transformările de pagini/documente.
 
 ## Jurnal de progres
 
@@ -88,3 +88,4 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - Etapa 1: adăugate comenzile de ștergere a paginii curente și mutare cu o poziție mai sus/jos. Fiecare creează o copie PDF și păstrează originalul. Commit: `1e3583fdcac58e5fa4ff8ee8cc49a3333fbc01d7`. Runul CI aferent a fost anulat automat înainte de teste.
 - Etapa 1: adăugată extragerea paginii curente într-un PDF nou, fără modificarea documentului sursă. Commit: `8031087c50084560876ab41f1da52acc9510b1e1`. CI în curs la momentul actualizării.
 - Etapa 1: adăugată îmbinarea a două sau mai multe PDF-uri selectate prin selectorul de documente Android; rezultatul este salvat ca fișier nou. Commit: `778f1feff20adebc1d07c4a8d581a89dadf6522f`. CI în așteptare.
+- Infrastructură: dezactivată anularea automată a rulărilor CI concurente (`cancel-in-progress: false`), deoarece commiturile succesive de cod și jurnal anulau testarea build-ului anterior. Commit: `522a240b8362e8515cb2e681fd649292055ab02d`.
