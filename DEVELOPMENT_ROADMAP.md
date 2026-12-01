@@ -24,7 +24,7 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - [~] Ștergere și reordonare pagini: adăugate în meniul fullscreen ca exporturi într-o copie nouă; build-ul și testele unitare CI au trecut în run `46595351074` pe un commit ulterior care conținea aceleași modificări; testarea funcțională pe PDF-uri și pe dispozitiv rămâne necesară.
 - [~] Extragere pagina curentă într-un PDF separat: implementată; build-ul și testele unitare CI au trecut în run `46595351074`; testarea funcțională și pe dispozitiv rămâne necesară.
 - [~] Îmbinare PDF-uri: adăugată selecția multiplă și exportul documentului combinat; build-ul și testele unitare CI au trecut în run `46595351074`; verificarea funcțională și pe dispozitiv rămâne necesară.
-- [~] Împărțire PDF: adăugată împărțirea în două fișiere la limita de după pagina curentă; CI în așteptare.
+- [~] Împărțire PDF: împărțire în două fișiere la limita de după pagina curentă; adăugate teste unitare pentru intervalele de pagini și limite; CI în așteptare.
 - [ ] Teste pentru operațiile de pagină și documente de probă.
 
 ### 2. Adnotări profesionale și semnături desenate
@@ -74,9 +74,9 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 - **Etapa activă:** Etapa 1 — Editare PDF și organizarea paginilor.
 - **Status:** În lucru — a început implementarea operațiilor de organizare a paginilor.
-- **Ultima bază de cod:** commit `0316b4a6b39cbbe5abf17c085de00749b7f5eac2` (împărțirea PDF după pagina curentă; include operațiile de organizare adăugate anterior).
-- **Ultima verificare:** runul CI `46595351074` a trecut cu succes pentru testele unitare, build-ul APK și încărcarea artifactului, pe commitul `c3176a17a250a062cbd51cc566a426e9987f2699` care conținea deja implementările de ștergere/reordonare, extragere și îmbinare. Nu există încă testare pe dispozitiv fizic sau teste funcționale PDF dedicate.
-- **Următorul pas:** teste automate pentru logica de împărțire și operațiile de pagină; apoi editarea conținutului și imaginilor PDF.
+- **Ultima bază de cod:** commit `862a585975461f6dec441eb37ea61c92b5a96b5c` (teste unitare pentru împărțirea PDF; include funcția de împărțire și operațiile de organizare).
+- **Ultima verificare:** runul CI `46595351074` a trecut cu succes pentru testele unitare, build-ul APK și încărcarea artifactului, pe commitul `c3176a17a250a062cbd51cc566a426e9987f2699`, care conținea ștergere/reordonare, extragere și îmbinare. CI pentru codul și testele noi de split este în curs de declanșare; testarea pe dispozitiv fizic rămâne neefectuată.
+- **Următorul pas:** verificarea CI a împărțirii PDF; apoi continuarea editării PDF cu inserare/înlocuire/redimensionare de imagini.
 
 ## Jurnal de progres
 
@@ -88,5 +88,6 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - Etapa 1: adăugate comenzile de ștergere a paginii curente și mutare cu o poziție mai sus/jos. Fiecare creează o copie PDF și păstrează originalul. Commit: `1e3583fdcac58e5fa4ff8ee8cc49a3333fbc01d7`. Runul CI aferent a fost anulat automat înainte de teste.
 - Etapa 1: adăugată extragerea paginii curente într-un PDF nou, fără modificarea documentului sursă. Commit: `8031087c50084560876ab41f1da52acc9510b1e1`. CI în curs la momentul actualizării.
 - Etapa 1: adăugată îmbinarea a două sau mai multe PDF-uri selectate prin selectorul de documente Android; rezultatul este salvat ca fișier nou. Commit: `778f1feff20adebc1d07c4a8d581a89dadf6522f`. CI ulterior a trecut în run `46595351074` (teste unitare, build APK, upload artifact).
-- Etapa 1: adăugată împărțirea PDF-ului în două documente: paginile de la început până la pagina curentă și paginile rămase; sunt cerute două locații de salvare, originalul rămâne nemodificat. Commit: `0316b4a6b39cbbe5abf17c085de00749b7f5eac2`. CI în așteptare.
+- Etapa 1: adăugată împărțirea PDF-ului în două documente: paginile de la început până la pagina curentă și paginile rămase; sunt cerute două locații de salvare, originalul rămâne nemodificat. Commit: `0316b4a6b39cbbe5abf17c085de00749b7f5eac2`.
+- Teste: extrasă funcția pură `splitPageRanges` și adăugate teste pentru ordinea paginilor, împărțirea după prima/penultima pagină și respingerea limitelor invalide. Commit final teste: `862a585975461f6dec441eb37ea61c92b5a96b5c`. CI în așteptare.
 - Infrastructură: dezactivată anularea automată a rulărilor CI concurente (`cancel-in-progress: false`), deoarece commiturile succesive de cod și jurnal anulau testarea build-ului anterior. Commit: `522a240b8362e8515cb2e681fd649292055ab02d`.
