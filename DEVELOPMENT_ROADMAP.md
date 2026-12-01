@@ -20,8 +20,8 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 ### 1. Editare PDF și organizarea paginilor
 - [ ] Editare directă a textului și imaginilor existente, păstrând formatarea cât permite formatul PDF.
 - [ ] Inserare, înlocuire și redimensionare imagini.
-- [~] Rotire pagina curentă: implementată ca export al unei copii PDF în care pagina selectată este rotită cu 90°; verificarea CI este în așteptare.
-- [ ] Ștergere și reordonare pagini.
+- [~] Rotire pagina curentă: implementată ca export al unei copii PDF în care pagina selectată este rotită cu 90°; CI a trecut, testarea pe dispozitiv și testele funcționale dedicate rămân de făcut.
+- [~] Ștergere și reordonare pagini: adăugate în meniul fullscreen ca exporturi într-o copie nouă; verificarea CI este în așteptare.
 - [ ] Extragere pagini în PDF separat.
 - [ ] Îmbinare PDF-uri.
 - [ ] Împărțire PDF.
@@ -74,9 +74,9 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 - **Etapa activă:** Etapa 1 — Editare PDF și organizarea paginilor.
 - **Status:** În lucru — a început implementarea operațiilor de organizare a paginilor.
-- **Ultima bază de cod identificată:** commit `ec7e73ffe1c86b2e8f8c25651b67c2496bc93fbf` (rotirea paginii curente și export într-o copie separată).
-- **Ultima verificare cunoscută:** nu există încă o confirmare de testare pe dispozitiv fizic pentru această versiune. Verificarea CI a versiunii trebuie consultată înainte de a declara etapa curentă validată.
-- **Următorul pas:** verificarea CI pentru exportul paginii rotite; apoi adăugarea operațiilor de ștergere/reordonare și extragere pagini.
+- **Ultima bază de cod:** commit `1e3583fdcac58e5fa4ff8ee8cc49a3333fbc01d7` (ștergere și reordonare pagini prin export într-o copie nouă).
+- **Ultima verificare:** CI pentru rotirea paginii a trecut în run `46593435793` (teste unitare și build APK). Nu există încă testare pe dispozitiv fizic; CI pentru operațiile noi este în așteptare.
+- **Următorul pas:** verificarea CI pentru ștergere/reordonare; apoi extragerea paginilor într-un PDF separat și teste funcționale pentru operațiile de pagină.
 
 ## Jurnal de progres
 
@@ -84,4 +84,5 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 - Cerință UI: PDF-ul se deschide automat fullscreen; a fost adăugat buton hamburger în dreapta sus cu acțiuni pentru desen, evidențiere, undo, export și închiderea cititorului. Commit: `6c2a917d313123bb15f4ddcc7514dd87d7576366`. Validarea CI/dispozitiv este în așteptare.
 
-- Etapa 1: adăugată comanda „Rotește pagina 90° și salvează copia”. Operația nu modifică PDF-ul original; produce un PDF nou și rotește numai pagina selectată. Commit: `ec7e73ffe1c86b2e8f8c25651b67c2496bc93fbf`. Verificare CI în așteptare.
+- Etapa 1: adăugată comanda „Rotește pagina 90° și salvează copia”. Operația nu modifică PDF-ul original; produce un PDF nou și rotește numai pagina selectată. Commit: `ec7e73ffe1c86b2e8f8c25651b67c2496bc93fbf`. CI a trecut în run `46593435793` (teste unitare și build APK); testarea pe dispozitiv rămâne necesară.
+- Etapa 1: adăugate comenzile de ștergere a paginii curente și mutare cu o poziție mai sus/jos. Fiecare creează o copie PDF și păstrează originalul. Commit: `1e3583fdcac58e5fa4ff8ee8cc49a3333fbc01d7`. CI în așteptare.
