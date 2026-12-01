@@ -14,6 +14,8 @@ PDF Freedom is an offline-first Android project built with Kotlin and Jetpack Co
 - Render PDF pages with Android PdfRenderer
 - Navigate between pages using controls or a horizontally scrollable thumbnail strip
 - Pinch-to-zoom (1x–5x) and reset zoom
+- Full-screen PDF reader with a compact overlay toolbar and horizontal page-swipe navigation
+- Liquid Glass-inspired translucent reader controls and rounded teal visual styling
 - Standard and Book reading modes
 - Animated directional page-turn transition in Book mode
 - Swipe left/right to turn pages in Book mode (when zoom is at 100%)
