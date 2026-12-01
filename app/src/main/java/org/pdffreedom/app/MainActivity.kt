@@ -121,6 +121,48 @@ private fun exportPdfWithCurrentPageRotated(
     }
 }
 
+private fun exportPdfWithPageOperation(
+    context: android.content.Context,
+    sourceUri: Uri,
+    destinationUri: Uri,
+    pageIndex: Int,
+    operation: String
+) {
+    com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+    val input = context.contentResolver.openInputStream(sourceUri)
+        ?: throw IllegalStateException("Unable to open source PDF")
+    input.use { stream ->
+        com.tom_roush.pdfbox.pdmodel.PDDocument.load(stream).use { document ->
+            require(document.numberOfPages > 1 || operation != "delete") {
+                "A PDF must contain at least one page"
+            }
+            require(pageIndex in 0 until document.numberOfPages) { "Page is out of range" }
+            val pages = document.pages
+            when (operation) {
+                "delete" -> document.removePage(pageIndex)
+                "up" -> {
+                    require(pageIndex > 0) { "Page is already first" }
+                    val page = document.getPage(pageIndex)
+                    val previous = document.getPage(pageIndex - 1)
+                    pages.remove(page)
+                    pages.insertBefore(page, previous)
+                }
+                "down" -> {
+                    require(pageIndex < document.numberOfPages - 1) { "Page is already last" }
+                    val page = document.getPage(pageIndex)
+                    val next = document.getPage(pageIndex + 1)
+                    pages.remove(page)
+                    pages.insertAfter(page, next)
+                }
+                else -> throw IllegalArgumentException("Unknown page operation")
+            }
+            val output = context.contentResolver.openOutputStream(destinationUri, "w")
+                ?: throw IllegalStateException("Unable to create destination PDF")
+            output.use { document.save(it) }
+        }
+    }
+}
+
 private data class RenderedPage(val bitmap: Bitmap, val pageCount: Int)
 private data class PdfSearchResult(val pageIndex: Int, val snippet: String)
 internal data class DrawingStroke(val points: List<Offset>, val colorArgb: Int, val widthDp: Float)
@@ -567,6 +609,7 @@ private fun PdfFreedomApp() {
     var bookView by remember { mutableStateOf(false) }
     var fullScreenReader by remember { mutableStateOf(false) }
     var fullScreenMenuExpanded by remember { mutableStateOf(false) }
+    var pendingPageOperation by remember { mutableStateOf("delete") }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
     val preferences = remember { context.getSharedPreferences("pdf_freedom_reader", android.content.Context.MODE_PRIVATE) }
@@ -633,6 +676,33 @@ private fun PdfFreedomApp() {
                     if (english) "Rotated-page PDF copy saved." else "Copia PDF cu pagina rotită a fost salvată."
                 } else {
                     if (english) "Could not rotate page. The original PDF was not changed." else "Nu s-a putut roti pagina. PDF-ul original nu a fost modificat."
+                }
+            }
+        }
+    }
+
+    val pageOperationPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { destinationUri: Uri? ->
+        val sourceUri = selectedUri
+        val operation = pendingPageOperation
+        if (destinationUri != null && sourceUri != null) {
+            val operationLabel = when (operation) {
+                "delete" -> if (english) "deleted-page" else "pagina-stearsa"
+                "up" -> if (english) "page-moved-up" else "pagina-mutata-sus"
+                else -> if (english) "page-moved-down" else "pagina-mutata-jos"
+            }
+            exportStatus = if (english) "Saving reordered PDF copy…" else "Se salvează copia PDF reorganizată…"
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        exportPdfWithPageOperation(context, sourceUri, destinationUri, currentPage, operation)
+                    }
+                }
+                exportStatus = if (result.isSuccess) {
+                    if (english) "Updated PDF copy saved." else "Copia PDF actualizată a fost salvată."
+                } else {
+                    if (english) "Page operation failed. The original PDF was not changed." else "Operația asupra paginii a eșuat. PDF-ul original nu a fost modificat."
                 }
             }
         }
@@ -1467,6 +1537,39 @@ private fun PdfFreedomApp() {
                                     val name = selectedUri?.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
                                     val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
                                     rotatePagePicker.launch("${base}_rotated_page_${currentPage + 1}.pdf")
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Delete current page and save copy" else "Șterge pagina curentă și salvează copia") },
+                                enabled = pageCount > 1 && !loading,
+                                onClick = {
+                                    pendingPageOperation = "delete"
+                                    val name = selectedUri?.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
+                                    val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
+                                    pageOperationPicker.launch("${base}_without_page_${currentPage + 1}.pdf")
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Move current page earlier" else "Mută pagina curentă mai sus") },
+                                enabled = currentPage > 0 && !loading,
+                                onClick = {
+                                    pendingPageOperation = "up"
+                                    val name = selectedUri?.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
+                                    val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
+                                    pageOperationPicker.launch("${base}_page_${currentPage + 1}_moved_up.pdf")
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Move current page later" else "Mută pagina curentă mai jos") },
+                                enabled = currentPage < pageCount - 1 && !loading,
+                                onClick = {
+                                    pendingPageOperation = "down"
+                                    val name = selectedUri?.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
+                                    val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
+                                    pageOperationPicker.launch("${base}_page_${currentPage + 1}_moved_down.pdf")
                                     fullScreenMenuExpanded = false
                                 }
                             )
