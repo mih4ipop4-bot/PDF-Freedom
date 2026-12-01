@@ -2889,61 +2889,50 @@ private fun PdfFreedomApp() {
                             }
                         )
                     }
+                    PdfAnnotationPreview(pageTextBoxes, pageStamps, pageNote)
                     PdfSignaturePreview(pageSignatures)
                 }
 
-                // Editing actions stay reachable without leaving the page.
+                // Compact five-tool editing dock inspired by the supplied reader design.
                 Row(
                     Modifier.fillMaxWidth()
-                        .background(Color.White.copy(alpha = 0.24f), RoundedCornerShape(28.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.62f), RoundedCornerShape(28.dp))
-                        .padding(horizontal = 5.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                        .background(Color.White.copy(alpha = 0.96f), RoundedCornerShape(24.dp))
+                        .border(1.dp, Color.White, RoundedCornerShape(24.dp))
+                        .padding(horizontal = 4.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    androidx.compose.material3.TextButton(
-                        onClick = {
-                            drawingEnabled = !drawingEnabled
-                            if (drawingEnabled) highlightingEnabled = false
+                    @Composable
+                    fun ReaderTool(symbol: String, label: String, active: Boolean = false, onClick: () -> Unit) {
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                                .clickable(onClick = onClick).padding(vertical = 3.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(symbol, color = if (active) Color(0xFF1677E8) else Color(0xFF64748B), fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                            Text(label, color = if (active) Color(0xFF1677E8) else Color(0xFF64748B), fontSize = 10.sp, maxLines = 1, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                         }
-                    ) {
-                        Text(if (drawingEnabled) (if (english) "Drawing ON" else "Desen ON") else (if (english) "Draw" else "Desen"), color = Color(0xFF064B60), fontWeight = FontWeight.SemiBold)
                     }
-                    androidx.compose.material3.TextButton(
-                        onClick = {
-                            highlightingEnabled = !highlightingEnabled
-                            if (highlightingEnabled) drawingEnabled = false
-                        }
-                    ) {
-                        Text(if (highlightingEnabled) (if (english) "Mark ON" else "Marcaj ON") else (if (english) "Highlight" else "Evidențiază"), color = Color(0xFF064B60), fontWeight = FontWeight.SemiBold)
+                    ReaderTool("✎", if (english) "Highlight" else "Evidențiază", highlightingEnabled) {
+                        highlightingEnabled = !highlightingEnabled
+                        if (highlightingEnabled) drawingEnabled = false
                     }
-                    androidx.compose.material3.TextButton(
-                        onClick = {
-                            if (drawingEnabled || pageStrokes.isNotEmpty()) {
-                                pageStrokes = pageStrokes.dropLast(1)
-                                selectedUri?.let { uri ->
-                                    preferences.edit().putString(
-                                        "draw_${documentStorageKey(uri.toString())}_${currentPage}",
-                                        encodeStrokes(pageStrokes)
-                                    ).apply()
-                                }
-                            } else if (pageHighlights.isNotEmpty()) {
-                                pageHighlights = pageHighlights.dropLast(1)
-                                selectedUri?.let { uri ->
-                                    preferences.edit().putString(
-                                        "highlight_${documentStorageKey(uri.toString())}_${currentPage}",
-                                        encodeHighlights(pageHighlights)
-                                    ).apply()
-                                }
-                            }
-                        }
-                    ) { Text(if (english) "Undo" else "Anulează", color = Color(0xFF064B60), fontWeight = FontWeight.SemiBold) }
-                    androidx.compose.material3.TextButton(
-                        onClick = {
-                            val name = selectedUri?.lastPathSegment?.substringAfterLast('/') ?: "PDF"
-                            exportPicker.launch(if (name.endsWith(".pdf", true)) "annotated_$name" else "annotated.pdf")
-                        }
-                    ) { Text(if (english) "Export" else "Exportă", color = Color(0xFF064B60), fontWeight = FontWeight.SemiBold) }
+                    ReaderTool("／", if (english) "Draw" else "Desen", drawingEnabled) {
+                        drawingEnabled = !drawingEnabled
+                        if (drawingEnabled) highlightingEnabled = false
+                    }
+                    ReaderTool("T", if (english) "Text" else "Text") {
+                        textBoxDraft = ""
+                        textBoxDialogVisible = true
+                    }
+                    ReaderTool("✍", if (english) "Sign" else "Semnează") {
+                        signatureDraft = ""
+                        signatureDrawing = emptyList()
+                        signatureDialogVisible = true
+                    }
+                    ReaderTool("•••", if (english) "More" else "Mai mult") {
+                        fullScreenMenuExpanded = true
+                    }
                 }
 
                 Row(
