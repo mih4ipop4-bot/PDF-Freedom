@@ -65,14 +65,21 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - [ ] Verificare funcționare offline pentru funcțiile locale.
 - [ ] Verificare finală de stabilitate, accesibilitate și interfață.
 
+## Cerințe de interfață și utilizare
+- [~] La deschiderea unui PDF, documentul intră automat în modul fullscreen.
+- [~] Meniu cu pictograma hamburger (trei linii) în colțul din dreapta sus, cu acces la instrumentele cititorului.
+- [ ] Verificare CI și testare pe dispozitiv pentru fluxul fullscreen și meniu.
+
 ## Stare curentă
 
 - **Etapa activă:** Etapa 1 — Editare PDF și organizarea paginilor.
 - **Status:** Neîncepută.
-- **Ultima bază de cod identificată:** commit `73168d18238d7ff4cceff67e56b6a70024505a75` (interfață Full Screen Liquid Glass).
+- **Ultima bază de cod identificată:** commit `6c2a917d313123bb15f4ddcc7514dd87d7576366` (deschidere automată fullscreen și meniu hamburger în dreapta sus).
 - **Ultima verificare cunoscută:** nu există încă o confirmare de testare pe dispozitiv fizic pentru această versiune. Verificarea CI a versiunii trebuie consultată înainte de a declara etapa curentă validată.
-- **Următorul pas:** inspectarea structurii PDF existente și proiectarea operațiilor de organizare a paginilor (rotire, ștergere, reordonare, extragere, îmbinare și împărțire), apoi implementare incrementală cu teste.
+- **Următorul pas:** verificarea CI pentru commitul curent; apoi testarea pe telefon a deschiderii automate fullscreen și a meniului. După validare, continuăm cu operațiile de organizare a paginilor (rotire, ștergere, reordonare, extragere, îmbinare și împărțire).
 
 ## Jurnal de progres
 
 - Registru inițial creat. Nicio funcție nouă din etapele 1–6 nu este declarată completă.
+
+- Cerință UI: PDF-ul se deschide automat fullscreen; a fost adăugat buton hamburger în dreapta sus cu acțiuni pentru desen, evidențiere, undo, export și închiderea cititorului. Commit: `6c2a917d313123bb15f4ddcc7514dd87d7576366`. Validarea CI/dispozitiv este în așteptare.
