@@ -164,13 +164,35 @@ internal fun fitImageWithinPage(
     return (imageWidth * scale) to (imageHeight * scale)
 }
 
+internal fun imagePositionWithinPage(
+    pageOriginX: Float,
+    pageOriginY: Float,
+    pageWidth: Float,
+    pageHeight: Float,
+    imageWidth: Float,
+    imageHeight: Float,
+    horizontalPosition: Float,
+    verticalPosition: Float
+): Pair<Float, Float> {
+    require(horizontalPosition in 0f..1f && verticalPosition in 0f..1f) {
+        "Image position must be between 0 and 1"
+    }
+    require(pageWidth >= imageWidth && pageHeight >= imageHeight) {
+        "Image must fit inside the page"
+    }
+    return (pageOriginX + (pageWidth - imageWidth) * horizontalPosition) to
+        (pageOriginY + (pageHeight - imageHeight) * verticalPosition)
+}
+
 private fun insertImageIntoPdfPage(
     context: android.content.Context,
     sourcePdfUri: Uri,
     imageUri: Uri,
     destinationUri: Uri,
     pageIndex: Int,
-    maxPageFraction: Float
+    maxPageFraction: Float,
+    horizontalPosition: Float,
+    verticalPosition: Float
 ) {
     require(maxPageFraction in 0.1f..0.8f) { "Image scale is out of range" }
     com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
@@ -189,8 +211,10 @@ private fun insertImageIntoPdfPage(
             val (width, height) = fitImageWithinPage(
                 image.width, image.height, bounds.width, bounds.height, maxPageFraction
             )
-            val x = bounds.lowerLeftX + (bounds.width - width) / 2f
-            val y = bounds.lowerLeftY + (bounds.height - height) / 2f
+            val (x, y) = imagePositionWithinPage(
+                bounds.lowerLeftX, bounds.lowerLeftY, bounds.width, bounds.height,
+                width, height, horizontalPosition, verticalPosition
+            )
             com.tom_roush.pdfbox.pdmodel.PDPageContentStream(
                 document,
                 page,
@@ -761,6 +785,8 @@ private fun PdfFreedomApp() {
     var pendingImagePageIndex by remember { mutableIntStateOf(0) }
     var imageSettingsVisible by remember { mutableStateOf(false) }
     var imageScalePercent by remember { mutableFloatStateOf(40f) }
+    var imageHorizontalPosition by remember { mutableFloatStateOf(0.5f) }
+    var imageVerticalPosition by remember { mutableFloatStateOf(0.5f) }
     var turnDirection by remember { mutableIntStateOf(1) }
     val bookmarks = remember { mutableStateListOf<Int>() }
     val preferences = remember { context.getSharedPreferences("pdf_freedom_reader", android.content.Context.MODE_PRIVATE) }
@@ -870,7 +896,7 @@ private fun PdfFreedomApp() {
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
                     runCatching {
-                        insertImageIntoPdfPage(context, pdfUri, imageUri, destinationUri, pageIndex, imageScalePercent / 100f)
+                        insertImageIntoPdfPage(context, pdfUri, imageUri, destinationUri, pageIndex, imageScalePercent / 100f, imageHorizontalPosition, imageVerticalPosition)
                     }
                 }
                 exportStatus = if (result.isSuccess) {
@@ -898,6 +924,8 @@ private fun PdfFreedomApp() {
             val name = pdfUri.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
             val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
             imageScalePercent = 40f
+            imageHorizontalPosition = 0.5f
+            imageVerticalPosition = 0.5f
             imageSettingsVisible = true
         }
     }
@@ -1767,6 +1795,18 @@ private fun PdfFreedomApp() {
                         onValueChange = { imageScalePercent = it },
                         valueRange = 10f..80f,
                         steps = 13
+                    )
+                    Text(if (english) "Horizontal position" else "Poziție orizontală")
+                    androidx.compose.material3.Slider(
+                        value = imageHorizontalPosition,
+                        onValueChange = { imageHorizontalPosition = it },
+                        valueRange = 0f..1f
+                    )
+                    Text(if (english) "Vertical position (bottom to top)" else "Poziție verticală (jos–sus)")
+                    androidx.compose.material3.Slider(
+                        value = imageVerticalPosition,
+                        onValueChange = { imageVerticalPosition = it },
+                        valueRange = 0f..1f
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         androidx.compose.material3.TextButton(
