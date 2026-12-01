@@ -7,6 +7,19 @@ import org.junit.Test
 
 class AnnotationCodecTest {
     @Test
+    fun searchMatchesRomanianTextWithOrWithoutDiacritics() {
+        assertTrue(matchesSearchQuery("Știință și învățământ", "stiinta si invatamant"))
+        assertTrue(matchesSearchQuery("Țară, măreț și cățel", "tara maret si catel"))
+        assertTrue(matchesSearchQuery("PDF LIBERTATE", "pdf libertate"))
+    }
+
+    @Test
+    fun searchDoesNotMatchBlankOrDifferentQueries() {
+        assertTrue(!matchesSearchQuery("Document PDF", ""))
+        assertTrue(!matchesSearchQuery("Document PDF", "imagine"))
+    }
+
+    @Test
     fun replacementImageSelectionUsesZeroBasedPageResourceIndex() {
         assertEquals(0, checkedImageResourceIndex(3, 0))
         assertEquals(2, checkedImageResourceIndex(3, 2))
