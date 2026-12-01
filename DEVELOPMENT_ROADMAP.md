@@ -19,13 +19,14 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 ### 1. Editare PDF și organizarea paginilor
 - [ ] Editare directă a textului și imaginilor existente, păstrând formatarea cât permite formatul PDF.
-- [~] Inserare imagine: adăugată pe pagina curentă, centrată, cu păstrarea proporțiilor și control al dimensiunii maxime (10–80% din pagină); export într-o copie. Înlocuirea imaginilor existente rămâne de implementat.
+- [~] Inserare imagine: adăugată pe pagina curentă, centrată, cu păstrarea proporțiilor, dimensiune reglabilă (10–80%) și poziționare orizontală/verticală; export într-o copie.
+- [~] Înlocuire imagine: adăugată înlocuirea unei imagini XObject încorporate direct în resursele paginii; utilizatorul selectează imaginea și un fișier nou, iar rezultatul este salvat ca o copie. Imaginile aflate doar în interiorul Form XObjects sau măștilor complexe nu sunt încă enumerate/înlocuite.
 - [~] Rotire pagina curentă: implementată ca export al unei copii PDF în care pagina selectată este rotită cu 90°; CI a trecut, testarea pe dispozitiv și testele funcționale dedicate rămân de făcut.
 - [~] Ștergere și reordonare pagini: adăugate în meniul fullscreen ca exporturi într-o copie nouă; build-ul și testele unitare CI au trecut în run `46595351074` pe un commit ulterior care conținea aceleași modificări; testarea funcțională pe PDF-uri și pe dispozitiv rămâne necesară.
 - [~] Extragere pagina curentă într-un PDF separat: implementată; build-ul și testele unitare CI au trecut în run `46595351074`; testarea funcțională și pe dispozitiv rămâne necesară.
 - [~] Îmbinare PDF-uri: adăugată selecția multiplă și exportul documentului combinat; build-ul și testele unitare CI au trecut în run `46595351074`; verificarea funcțională și pe dispozitiv rămâne necesară.
 - [~] Împărțire PDF: împărțire în două fișiere la limita de după pagina curentă; adăugate teste unitare pentru intervalele de pagini și limite; CI în așteptare.
-- [ ] Teste pentru operațiile de pagină și documente de probă.
+- [~] Teste unitare pentru împărțirea intervalelor și selecția imaginilor; încă lipsesc teste PDF end-to-end pe documente de probă pentru operațiile de pagină.
 
 ### 2. Adnotări profesionale și semnături desenate
 - [ ] Subliniere și tăiere cu linie.
@@ -73,10 +74,10 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 ## Stare curentă
 
 - **Etapa activă:** Etapa 1 — Editare PDF și organizarea paginilor.
-- **Status:** În lucru — a început implementarea operațiilor de organizare a paginilor.
-- **Ultima bază de cod:** commit `9fe4924a57e73795681eb80b5ba22d5eebeba41b` (teste pentru poziționarea imaginii în pagină).
-- **Ultima verificare:** runul `46596573309` a trecut testele unitare și build-ul pentru split și inserarea imaginii de bază. CI pentru comenzile de dimensiune/poziție și testele aferente este în așteptare. Testarea pe dispozitiv fizic nu a fost făcută.
-- **Următorul pas:** verificarea CI pentru dimensionare/poziționare; apoi evaluarea unei metode sigure de înlocuire a imaginilor existente.
+- **Status:** În lucru — funcțiile de organizare și instrumentele de imagini sunt implementate parțial; verificarea CI este necesară după ultimele modificări.
+- **Ultima bază de cod:** commit `7669d594b7d23f4236b5ce301285bb15f4b9bce7` (teste pentru selectarea imaginii înlocuite).
+- **Ultima verificare:** runul `46596789485` a trecut testele unitare și build-ul APK pentru versiunea cu inserare imagine, control de dimensiune și poziționare; înlocuirea imaginii și testele noi sunt încă în verificare CI. Testarea pe dispozitiv fizic nu a fost făcută.
+- **Următorul pas:** verificarea CI pentru înlocuirea imaginii; apoi teste de integrare PDF și instrumente pentru adnotări profesionale.
 
 ## Jurnal de progres
 
@@ -91,5 +92,7 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - Etapa 1: adăugată împărțirea PDF-ului în două documente: paginile de la început până la pagina curentă și paginile rămase; sunt cerute două locații de salvare, originalul rămâne nemodificat. Commit: `0316b4a6b39cbbe5abf17c085de00749b7f5eac2`.
 - Teste: extrasă funcția pură `splitPageRanges` și adăugate teste pentru ordinea paginilor, împărțirea după prima/penultima pagină și respingerea limitelor invalide. Commit final teste: `862a585975461f6dec441eb37ea61c92b5a96b5c`. CI în așteptare.
 - Etapa 1: adăugată inserarea unei imagini alese din selectorul Android pe pagina curentă; imaginea este centrată, păstrează proporțiile și PDF-ul original nu este modificat. Commit: `d07d0e52da13b21e58c59a2d74cc67a00e3f1501`. CI ulterior a trecut în runul `46596573309`.
-- Etapa 1: adăugate setarea dimensiunii (10–80%) și repoziționarea orizontală/verticală a imaginii, cu teste unitare pentru proporții și limite de poziționare. Commituri: `fa50be751e9232b1b418bc4ac35a84e9ccb95a97`, `5d263b8593a07764cf142bc993b4a9029ea58c5e`, `ee10b4bf0b0189faa54a1ef52ffe5eb2a440e11e`, `acde0021447c8f6baa0a9064c0a4456af9af1a0f`, `9fe4924a57e73795681eb80b5ba22d5eebeba41b`. CI în așteptare.
+- Etapa 1: adăugate setarea dimensiunii (10–80%) și repoziționarea orizontală/verticală a imaginii, cu teste unitare pentru proporții și limite de poziționare. Commituri: `fa50be751e9232b1b418bc4ac35a84e9ccb95a97`, `5d263b8593a07764cf142bc993b4a9029ea58c5e`, `ee10b4bf0b0189faa54a1ef52ffe5eb2a440e11e`, `acde0021447c8f6baa0a9064c0a4456af9af1a0f`, `9fe4924a57e73795681eb80b5ba22d5eebeba41b`. Runul `46596789485` a trecut build-ul/testele pentru această versiune.
+- Etapa 1: adăugată înlocuirea unei imagini încorporate direct în resursele paginii, cu alegerea imaginii-țintă și salvare într-o copie nouă. Commit: `6acc54d75bc254013d8444cd5d8f36a70cacae6a`.
+- Teste: adăugate verificări pentru indexul imaginii de înlocuit și limitele de selecție. Commit: `7669d594b7d23f4236b5ce301285bb15f4b9bce7`. CI în așteptare.
 - Infrastructură: dezactivată anularea automată a rulărilor CI concurente (`cancel-in-progress: false`), deoarece commiturile succesive de cod și jurnal anulau testarea build-ului anterior. Commit: `522a240b8362e8515cb2e681fd649292055ab02d`.
