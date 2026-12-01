@@ -7,6 +7,19 @@ import org.junit.Test
 
 class AnnotationCodecTest {
     @Test
+    fun replacementImageSelectionUsesZeroBasedPageResourceIndex() {
+        assertEquals(0, checkedImageResourceIndex(3, 0))
+        assertEquals(2, checkedImageResourceIndex(3, 2))
+    }
+
+    @Test
+    fun replacementImageSelectionRejectsMissingImagesAndInvalidIndices() {
+        assertTrue(runCatching { checkedImageResourceIndex(0, 0) }.isFailure)
+        assertTrue(runCatching { checkedImageResourceIndex(2, -1) }.isFailure)
+        assertTrue(runCatching { checkedImageResourceIndex(2, 2) }.isFailure)
+    }
+
+    @Test
     fun imagePlacementMovesWithinPageBounds() {
         assertEquals(
             Pair(10f, 20f),
