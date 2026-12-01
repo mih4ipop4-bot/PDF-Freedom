@@ -147,6 +147,23 @@ private fun mergePdfDocuments(
     }
 }
 
+internal fun fitImageWithinPage(
+    imageWidth: Int,
+    imageHeight: Int,
+    pageWidth: Float,
+    pageHeight: Float,
+    maxPageFraction: Float
+): Pair<Float, Float> {
+    require(imageWidth > 0 && imageHeight > 0) { "Image dimensions must be positive" }
+    require(pageWidth > 0f && pageHeight > 0f) { "Page dimensions must be positive" }
+    require(maxPageFraction in 0.1f..0.8f) { "Image scale is out of range" }
+    val scale = minOf(
+        pageWidth * maxPageFraction / imageWidth,
+        pageHeight * maxPageFraction / imageHeight
+    )
+    return (imageWidth * scale) to (imageHeight * scale)
+}
+
 private fun insertImageIntoPdfPage(
     context: android.content.Context,
     sourcePdfUri: Uri,
@@ -169,11 +186,9 @@ private fun insertImageIntoPdfPage(
             val image = com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
                 .createFromByteArray(document, imageBytes, "inserted-image")
             val bounds = page.mediaBox
-            val maxWidth = bounds.width * maxPageFraction
-            val maxHeight = bounds.height * maxPageFraction
-            val scale = minOf(maxWidth / image.width, maxHeight / image.height)
-            val width = image.width * scale
-            val height = image.height * scale
+            val (width, height) = fitImageWithinPage(
+                image.width, image.height, bounds.width, bounds.height, maxPageFraction
+            )
             val x = bounds.lowerLeftX + (bounds.width - width) / 2f
             val y = bounds.lowerLeftY + (bounds.height - height) / 2f
             com.tom_roush.pdfbox.pdmodel.PDPageContentStream(
