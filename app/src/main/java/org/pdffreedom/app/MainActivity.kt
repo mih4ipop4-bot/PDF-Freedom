@@ -1385,13 +1385,16 @@ private fun PdfFreedomApp() {
                             if (zoom <= 1.01f && !drawingEnabled && !highlightingEnabled) {
                                 var dragDistance = 0f
                                 detectHorizontalDragGestures(
+                                    onDragStart = { dragDistance = 0f },
                                     onHorizontalDrag = { change, amount ->
                                         dragDistance += amount
                                         change.consume()
                                     },
                                     onDragEnd = {
-                                        val threshold = size.width * 0.18f
-                                        if (kotlin.math.abs(dragDistance) > threshold && !loading) {
+                                        // A shorter, bounded threshold makes page turns reliable
+                                        // on both compact phones and large tablets.
+                                        val threshold = maxOf(48.dp.toPx(), size.width * 0.10f)
+                                        if (kotlin.math.abs(dragDistance) >= threshold && !loading) {
                                             val nextPage = if (dragDistance < 0f) currentPage + 1 else currentPage - 1
                                             if (nextPage in 0 until pageCount) {
                                                 selectedUri?.let { loadPage(it, nextPage) }
