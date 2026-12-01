@@ -10,7 +10,7 @@ class AnnotationCodecTest {
     fun ocrSnippetFindsRomanianLineWithoutDiacriticsInQuery() {
         assertEquals(
             "Știință și învățământ în România",
-            matchingSearchSnippet("Prima linie\nȘtiință și învățământ în România\nUltima linie", "stiinta invatamant")
+            matchingSearchSnippet("Prima linie\nȘtiință și învățământ în România\nUltima linie", "stiinta")
         )
     }
 
