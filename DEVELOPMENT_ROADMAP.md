@@ -67,7 +67,7 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - [ ] Verificare finală de stabilitate, accesibilitate și interfață.
 
 ## Cerințe de interfață și utilizare
-- [ ] Pictograma aplicației (launcher icon): identitate vizuală PDF Freedom în stil Liquid Glass, paletă turcoaz/cyan/alb; generarea variantelor adaptive Android (foreground/background și legacy) și verificarea afișării pe launcher.
+- [~] Pictogramă Android adaptivă adăugată: document alb cu accente cyan/turcoaz și marcaj PDF coral, fundal albastru-petrol; resurse VectorDrawable + adaptive icon și înregistrare în AndroidManifest. MinSdk 26 permite folosirea directă a adaptive icon. Build-ul CI pentru integrare este în așteptare; previzualizarea pe launcher/dispozitiv rămâne de verificat.
 - [~] La deschiderea unui PDF, documentul intră automat în modul fullscreen.
 - [~] Meniu cu pictograma hamburger (trei linii) în colțul din dreapta sus, cu acces la instrumentele cititorului.
 - [ ] Verificare CI și testare pe dispozitiv pentru fluxul fullscreen și meniu.
@@ -76,9 +76,9 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 - **Etapa activă:** Etapele 1, 2 și 3 — editare/organizare PDF, adnotări și căutare OCR în română.
 - **Status:** În lucru — funcțiile de adnotare sunt implementate și trec CI pe etape individuale. Previzualizarea semnăturilor a trecut CI în run `46636006903`; previzualizarea casetelor text, ștampilelor și notițelor a fost adăugată în commit `76e412abcf6fd48769435320524857fc405387fb`; prima rulare CI `46640252692` a identificat două erori de compilare (import `widthIn` lipsă și separator de linie introdus literal). Am corectat ambele în commit `38704cbb66fee716d08fc36681aecb2ebf38c30b`; CI run `46641316399` a confirmat că separatorul de linie literal persista; acesta a fost înlocuit direct prin separarea apelurilor în commit `1801345cb1bcda88190194fb5998654b93c4fde3`; CI run `46641578037` a trecut integral testele unitare, `assembleDebug` și upload-ul APK pentru commitul `dc7a050003b4e3fe4ab2b0021c8acb287ba875ca`; acesta include corecția sintaxei din commitul `1801345cb1bcda88190194fb5998654b93c4fde3`.
-- **Ultima bază de cod:** commit `6882cf0595af1aacfbff8345e4840202e50456da` (separarea testului de emulator de jobul principal de build).
+- **Ultima bază de cod:** commit `0f5470ea4745f60fd01ff2a16be56ac2f77168e2` (resurse pictogramă și înregistrare în manifest).
 - **Ultima verificare:** runul `46641578037` a trecut testele unitare, build-ul `assembleDebug` și upload-ul APK după corecția previzualizării adnotărilor; runul `46645461685` a trecut testele unitare, dar emulatorul CI nu a pornit (ADB: connection refused pe portul 5554), deci testul instrumentat nu a fost executat; runul `46636006903` a validat previzualizarea semnăturii; runul `46635347274` a validat semnătura desenată. Runul `46634298631` a validat semnătura tipărită. Runul `46633624355` a validat casetele text Unicode. Runul `46633302185` a validat prima versiune a casetelor text; runul `46632789246` a validat ștampilele PDF; runul `46631714179` a validat notițele lipicioase. Nu există testare pe dispozitiv fizic.
-- **Următorul pas:** confirmarea noului CI; testul de emulator rulează separat și nu mai blochează generarea APK-ului dacă infrastructura ADB eșuează. Apoi corectarea oricăror probleme de test instrumentat și verificarea interfeței pe dispozitiv.
+- **Următorul pas:** verificarea CI pentru pictogramă și obținerea APK-ului; apoi validarea gesturilor pe dispozitiv și continuarea testelor end-to-end pentru exportul adnotărilor.
 
 ## Jurnal de progres
 
@@ -148,3 +148,4 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - Infrastructură CI: testul instrumentat de export PDF a fost mutat într-un job separat, cu `continue-on-error`, astfel încât pornirea instabilă a emulatorului să nu blocheze testele unitare, compilarea și publicarea APK-ului. Au fost adăugate opțiuni headless pentru emulator (`-no-window`, `swiftshader`, fără audio/boot animation) și dezactivarea animațiilor. Commit: `6882cf0595af1aacfbff8345e4840202e50456da`. Jobul emulatorului rămâne vizibil ca rezultat separat și trebuie să treacă înainte de a considera exportul PDF validat.
 
 - Cerință nouă de design: pictograma oficială PDF Freedom trebuie inclusă în livrare, în stil Liquid Glass turcoaz/cyan/alb, cu variante adaptive Android și legacy. Nu este bifată ca terminată până la integrarea resurselor și verificarea build-ului/afișării. 
+- Pictogramă Android: create resursele `ic_launcher_foreground.xml`, `mipmap-anydpi-v26/ic_launcher.xml` și culoarea de fundal `ic_launcher_background`; înregistrată ca `android:icon` și `android:roundIcon` în manifest. Commituri: `1ca4710498f0447d5ec5f2a0dd441ba77d6f2070`, `705a8a5ad639d0717c9a32d296b7564d3b5d8621`, `bead28f9c393d5c337e4540bce9566cc0da13e92`, `0f5470ea4745f60fd01ff2a16be56ac2f77168e2`. CI run `46709582570` a fost pornit pentru manifest; verificarea build-ului și a resurselor este în așteptare.
