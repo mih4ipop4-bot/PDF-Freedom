@@ -846,6 +846,7 @@ private fun PdfFreedomApp() {
     var searchResults by remember { mutableStateOf<List<PdfSearchResult>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var pageNote by remember { mutableStateOf("") }
+    var stickyNoteDialogVisible by remember { mutableStateOf(false) }
     var drawingEnabled by remember { mutableStateOf(false) }
     var drawingStraightLine by remember { mutableStateOf(false) }
     var pageStrokes by remember { mutableStateOf<List<DrawingStroke>>(emptyList()) }
@@ -2130,6 +2131,14 @@ private fun PdfFreedomApp() {
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Add / edit sticky note" else "Adaugă / editează notița lipicioasă") },
+                                enabled = !loading,
+                                onClick = {
+                                    stickyNoteDialogVisible = true
+                                    fullScreenMenuExpanded = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(if (english) "Rotate current page 90° and save copy" else "Rotește pagina 90° și salvează copia") },
                                 onClick = {
                                     val name = selectedUri?.lastPathSegment?.substringAfterLast('/') ?: "document.pdf"
@@ -2430,6 +2439,50 @@ private fun PdfFreedomApp() {
                         shape = RoundedCornerShape(22.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.65f))
                     ) { Text(if (english) "Next ›" else "Înainte ›", color = Color.White) }
+                }
+            }
+        }
+    }
+
+    if (stickyNoteDialogVisible) {
+        Dialog(onDismissRequest = { stickyNoteDialogVisible = false }) {
+            Card(shape = RoundedCornerShape(24.dp)) {
+                Column(
+                    Modifier.padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        if (english) "Sticky note for page ${currentPage + 1}" else "Notiță lipicioasă pentru pagina ${currentPage + 1}",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    OutlinedTextField(
+                        value = pageNote,
+                        onValueChange = { pageNote = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3,
+                        maxLines = 7,
+                        label = { Text(if (english) "Note text" else "Textul notiței") }
+                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        androidx.compose.material3.TextButton(
+                            onClick = { stickyNoteDialogVisible = false }
+                        ) { Text(if (english) "Cancel" else "Anulează") }
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                selectedUri?.let { uri ->
+                                    preferences.edit().putString(
+                                        "note_${documentStorageKey(uri.toString())}_${currentPage}",
+                                        pageNote.trim()
+                                    ).apply()
+                                }
+                                stickyNoteDialogVisible = false
+                            },
+                            enabled = selectedUri != null
+                        ) { Text(if (english) "Save note" else "Salvează notița") }
+                    }
                 }
             }
         }
