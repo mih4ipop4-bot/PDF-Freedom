@@ -14,6 +14,7 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 ## Etape
 
 ### 0. Bază existentă și pregătire
+- [~] Cititor fullscreen edge-to-edge: eliminat antetul și bara inferioară din vizualizarea pe tot ecranul; pagina PDF ocupă suprafața dialogului, iar singurul control permanent este meniul plutitor din dreapta sus. Ascunderea barelor de sistem este activată pe durata cititorului și restaurată la ieșire. Adăugată comanda „Acasă” în meniul plutitor pentru revenirea la ecranul Documentele mele fără ștergerea listei de fișiere recente. Commit `237bf783ad1843530456b35e6b3a3935aab32917`; CI run `46710630070` în așteptare. Verificarea pe dispozitiv rămâne necesară.
 - [x] Inventarierea funcțiilor deja existente în aplicație.
 - [x] Stabilirea etapelor de dezvoltare și a acestui registru de progres.
 
@@ -76,9 +77,9 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 - **Etapa activă:** Etapele 1, 2 și 3 — editare/organizare PDF, adnotări și căutare OCR în română.
 - **Status:** În lucru — funcțiile de adnotare sunt implementate și trec CI pe etape individuale. Previzualizarea semnăturilor a trecut CI în run `46636006903`; previzualizarea casetelor text, ștampilelor și notițelor a fost adăugată în commit `76e412abcf6fd48769435320524857fc405387fb`; prima rulare CI `46640252692` a identificat două erori de compilare (import `widthIn` lipsă și separator de linie introdus literal). Am corectat ambele în commit `38704cbb66fee716d08fc36681aecb2ebf38c30b`; CI run `46641316399` a confirmat că separatorul de linie literal persista; acesta a fost înlocuit direct prin separarea apelurilor în commit `1801345cb1bcda88190194fb5998654b93c4fde3`; CI run `46641578037` a trecut integral testele unitare, `assembleDebug` și upload-ul APK pentru commitul `dc7a050003b4e3fe4ab2b0021c8acb287ba875ca`; acesta include corecția sintaxei din commitul `1801345cb1bcda88190194fb5998654b93c4fde3`.
-- **Ultima bază de cod:** commit `0f5470ea4745f60fd01ff2a16be56ac2f77168e2` (resurse pictogramă și înregistrare în manifest).
+- **Ultima bază de cod:** commit `237bf783ad1843530456b35e6b3a3935aab32917` (cititor edge-to-edge și comandă Acasă în meniul plutitor).
 - **Ultima verificare:** runul `46641578037` a trecut testele unitare, build-ul `assembleDebug` și upload-ul APK după corecția previzualizării adnotărilor; runul `46645461685` a trecut testele unitare, dar emulatorul CI nu a pornit (ADB: connection refused pe portul 5554), deci testul instrumentat nu a fost executat; runul `46636006903` a validat previzualizarea semnăturii; runul `46635347274` a validat semnătura desenată. Runul `46634298631` a validat semnătura tipărită. Runul `46633624355` a validat casetele text Unicode. Runul `46633302185` a validat prima versiune a casetelor text; runul `46632789246` a validat ștampilele PDF; runul `46631714179` a validat notițele lipicioase. Nu există testare pe dispozitiv fizic.
-- **Următorul pas:** verificarea CI pentru pictogramă și obținerea APK-ului; apoi validarea gesturilor pe dispozitiv și continuarea testelor end-to-end pentru exportul adnotărilor.
+- **Următorul pas:** verificarea CI pentru cititorul edge-to-edge și pictogramă; apoi testarea pe dispozitiv a afișării fără bare de sistem, a meniului plutitor și a revenirii Acasă.
 
 ## Jurnal de progres
 
