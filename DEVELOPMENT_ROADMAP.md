@@ -74,10 +74,10 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 ## Stare curentă
 
 - **Etapa activă:** Etapele 1, 2 și 3 — editare/organizare PDF, adnotări și căutare OCR în română.
-- **Status:** În lucru — căutarea românească, instrumentele de linie dreaptă, editorul de notițe lipicioase și ștampilele PDF au trecut testele unitare și build-ul APK în runurile `46631714179` și `46632503095`.
-- **Ultima bază de cod:** commit `928290a023cedaeed48b70c6d10dae691917eee2` (ștampile PDF standard Approved/Draft/Confidential).
-- **Ultima verificare:** runul `46632503095` a trecut testele unitare (inclusiv codec-ul ștampilelor), build-ul `assembleDebug` și upload-ul APK pentru ștampilele PDF. Runul `46631714179` a trecut aceiași pași pentru notițele lipicioase; runul `46631516414` a validat instrumentele de linie. Nu există testare pe dispozitiv fizic.
-- **Următorul pas:** casete text libere cu poziționare pe pagină, apoi teste PDF end-to-end pentru notițe, ștampile și adnotări.
+- **Status:** În lucru — căutarea românească, instrumentele de linie dreaptă, notițele lipicioase, ștampilele PDF și casetele text au trecut testele unitare și build-ul APK în runurile `46631714179`, `46632503095` și `46633624355`.
+- **Ultima bază de cod:** commit `d4232b9f0c3be2caf3c79c758ff3d908a4f5649c` (casete text Unicode cu export în PDF și limitare la dimensiunea paginii).
+- **Ultima verificare:** runul `46633624355` a trecut testele unitare, build-ul `assembleDebug` și upload-ul APK pentru casetele text Unicode. Runul `46633302185` a validat prima versiune a casetelor text; runul `46632789246` a validat ștampilele PDF; runul `46631714179` a validat notițele lipicioase. Nu există testare pe dispozitiv fizic.
+- **Următorul pas:** teste PDF end-to-end pentru notițe, ștampile, casete text și operațiile de pagină; apoi ștampile personalizate și îmbunătățirea previzualizării adnotărilor.
 
 ## Jurnal de progres
 
@@ -106,3 +106,5 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - Etapa 2: adăugat editorul de notițe lipicioase în meniul fullscreen. Notița este salvată pentru pagina curentă și reutilizează exportul existent ca adnotare PDF de tip Text. Commit `8dc829aaa3a6018f2f066396371a96ca1493cc32`; CI run `46631714179` a trecut testele unitare, build-ul APK și upload-ul artifact.
 
 - Etapa 2: adăugate ștampile PDF standard Approved, Draft și Confidential. Se memorează separat pentru fiecare pagină și se exportă ca adnotări Rubber Stamp. Adăugate teste unitare pentru codec și filtrarea numelor suportate. Un prim CI a identificat numele greșit al clasei PDFBox (`PDAnnotationStamp`); corectat la `PDAnnotationRubberStamp`. Commit corectat `928290a023cedaeed48b70c6d10dae691917eee2`; CI run `46632503095` a trecut testele unitare, build-ul APK și upload-ul artifact.
+
+- Etapa 2: casete text adăugate din meniul fullscreen; textul este memorat per pagină, acceptă caractere Unicode românești și se exportă într-un PNG încorporat în PDF. Un prim CI a arătat că build-ul PDFBox Android folosit nu include `PDAnnotationFreeText`; implementarea a fost schimbată la randare raster cu Android `StaticLayout` și inserare imagine PDFBox. Dimensiunea este scalată pentru a încăpea în pagină. Teste unitare pentru codec (inclusiv text Unicode, delimitatori și coordonate invalide). Commit final `d4232b9f0c3be2caf3c79c758ff3d908a4f5649c`; CI run `46633624355` a trecut testele, build-ul APK și upload-ul artifact. Limitare: textul casetei este rasterizat și nu rămâne selectabil/căutabil.
