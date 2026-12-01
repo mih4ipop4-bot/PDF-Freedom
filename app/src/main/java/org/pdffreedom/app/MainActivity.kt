@@ -1,6 +1,8 @@
 package org.pdffreedom.app
 
 import android.graphics.Bitmap
+import android.app.Activity
+import android.view.View
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
@@ -62,6 +64,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
@@ -1644,6 +1647,27 @@ private fun PdfFreedomApp() {
         highlightingEnabled = false
     }
 
+    DisposableEffect(fullScreenReader) {
+        val window = (context as? Activity)?.window
+        val decorView = window?.decorView
+        val previousSystemUiVisibility = decorView?.systemUiVisibility
+        if (fullScreenReader && decorView != null) {
+            decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                )
+        }
+        onDispose {
+            if (decorView != null && previousSystemUiVisibility != null) {
+                decorView.systemUiVisibility = previousSystemUiVisibility
+            }
+        }
+    }
+
     val zoomState = rememberTransformableState { zoomChange, _, _ ->
         zoom = (zoom * zoomChange).coerceIn(1f, 5f)
     }
@@ -2527,45 +2551,14 @@ private fun PdfFreedomApp() {
             onDismissRequest = { fullScreenReader = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            Column(
+            Box(
                 Modifier.fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF087F91), Color(0xFF42D5D5), Color(0xFFB7F4EE), Color(0xFF087C9C))
-                        )
-                    )
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .background(Color(0xFF063E58))
             ) {
-                // Floating glass-style document header.
-                Row(
-                    Modifier.fillMaxWidth()
-                        .background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(30.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.58f), RoundedCornerShape(30.dp))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                // Singurul control permanent: meniul plutitor din dreapta sus.
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(14.dp)
                 ) {
-                    androidx.compose.material3.Icon(
-                        Icons.Default.Description,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(30.dp)
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            selectedUri?.lastPathSegment?.substringAfterLast('/') ?: "PDF Freedom",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
-                        Text(
-                            if (english) "Page ${currentPage + 1} / $pageCount" else "Pagina ${currentPage + 1} / $pageCount",
-                            color = Color.White.copy(alpha = 0.88f),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                    Box {
                         androidx.compose.material3.IconButton(
                             onClick = { fullScreenMenuExpanded = true },
                             modifier = Modifier
@@ -2584,6 +2577,22 @@ private fun PdfFreedomApp() {
                             expanded = fullScreenMenuExpanded,
                             onDismissRequest = { fullScreenMenuExpanded = false }
                         ) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (english) "Home" else "Acasă") },
+                                onClick = {
+                                    fullScreenMenuExpanded = false
+                                    fullScreenReader = false
+                                    selectedUri = null
+                                    preview = null
+                                    pageCount = 0
+                                    currentPage = 0
+                                    zoom = 1f
+                                    pageNote = ""
+                                    searchResults = emptyList()
+                                    drawingEnabled = false
+                                    highlightingEnabled = false
+                                }
+                            )
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(if (drawingEnabled) (if (english) "Stop drawing" else "Oprește desenul") else (if (english) "Draw on PDF" else "Desenează în PDF")) },
                                 onClick = {
@@ -2815,10 +2824,7 @@ private fun PdfFreedomApp() {
                 }
 
                 Box(
-                    Modifier.weight(1f).fillMaxWidth()
-                        .background(Color(0xFF063E58).copy(alpha = 0.22f), RoundedCornerShape(22.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
-                        .padding(5.dp)
+                    Modifier.fillMaxSize()
                         .clipToBounds()
                         .pointerInput(currentPage, pageCount, loading, zoom, drawingEnabled, highlightingEnabled) {
                             var accumulatedHorizontalPan = 0f
