@@ -7,6 +7,32 @@ import org.junit.Test
 
 class AnnotationCodecTest {
     @Test
+    fun imagePlacementMovesWithinPageBounds() {
+        assertEquals(
+            Pair(10f, 20f),
+            imagePositionWithinPage(10f, 20f, 600f, 800f, 100f, 200f, 0f, 0f)
+        )
+        assertEquals(
+            Pair(510f, 620f),
+            imagePositionWithinPage(10f, 20f, 600f, 800f, 100f, 200f, 1f, 1f)
+        )
+        assertEquals(
+            Pair(260f, 320f),
+            imagePositionWithinPage(10f, 20f, 600f, 800f, 100f, 200f, 0.5f, 0.5f)
+        )
+    }
+
+    @Test
+    fun imagePlacementRejectsOutOfRangeCoordinates() {
+        assertTrue(runCatching {
+            imagePositionWithinPage(0f, 0f, 600f, 800f, 100f, 100f, 1.1f, 0.5f)
+        }.isFailure)
+        assertTrue(runCatching {
+            imagePositionWithinPage(0f, 0f, 600f, 800f, 700f, 100f, 0.5f, 0.5f)
+        }.isFailure)
+    }
+
+    @Test
     fun insertedImageFitsInsidePageAndPreservesAspectRatio() {
         val (width, height) = fitImageWithinPage(
             imageWidth = 1600,
