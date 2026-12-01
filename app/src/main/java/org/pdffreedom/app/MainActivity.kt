@@ -692,6 +692,45 @@ private fun PdfHighlightOverlay(
     }
 }
 
+private fun renderTextBoxPng(text: String): Triple<ByteArray, Int, Int> {
+    val bitmapWidth = 900
+    val textPaint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.BLACK
+        textSize = 30f
+    }
+    val layout = android.text.StaticLayout.Builder.obtain(
+        text,
+        0,
+        text.length,
+        textPaint,
+        bitmapWidth - 48
+    ).setAlignment(android.text.Layout.Alignment.ALIGN_NORMAL)
+        .setIncludePad(true)
+        .build()
+    val bitmapHeight = (layout.height + 48).coerceIn(100, 900)
+    val bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val backgroundPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = android.graphics.Paint.Style.FILL
+    }
+    val borderPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.DKGRAY
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 4f
+    }
+    canvas.drawRect(2f, 2f, bitmapWidth - 2f, bitmapHeight - 2f, backgroundPaint)
+    canvas.drawRect(2f, 2f, bitmapWidth - 2f, bitmapHeight - 2f, borderPaint)
+    canvas.save()
+    canvas.translate(24f, 24f)
+    layout.draw(canvas)
+    canvas.restore()
+    val output = java.io.ByteArrayOutputStream()
+    bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+    bitmap.recycle()
+    return Triple(output.toByteArray(), bitmapWidth, bitmapHeight)
+}
+
 private fun exportAnnotatedPdf(
     context: android.content.Context,
     sourceUri: Uri,
@@ -728,18 +767,26 @@ private fun exportAnnotatedPdf(
                 annotation.setConstantOpacity(0.35f)
                 page.annotations.add(annotation)
             }
-            textBoxes[pageIndex].orEmpty().forEachIndexed { textIndex, textBox ->
-                val annotation = com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationFreeText()
-                annotation.contents = textBox.text
-                annotation.setDefaultAppearance("/Helv 12 Tf 0 g")
-                val boxWidth = box.width.coerceAtMost(240f)
-                val boxHeight = box.height.coerceAtMost(64f)
+            textBoxes[pageIndex].orEmpty().forEach { textBox ->
+                val rendered = renderTextBoxPng(textBox.text)
+                val image = com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject.createFromByteArray(
+                    document,
+                    rendered.first,
+                    "pdf-text-box"
+                )
+                val boxWidth = box.width.coerceAtMost(260f)
+                val boxHeight = boxWidth * rendered.second.toFloat() / rendered.third.toFloat()
                 val left = box.lowerLeftX + textBox.left.coerceIn(0f, 1f) * (box.width - boxWidth).coerceAtLeast(0f)
                 val bottom = box.lowerLeftY + (1f - textBox.top.coerceIn(0f, 1f)) * (box.height - boxHeight).coerceAtLeast(0f)
-                annotation.setRectangle(
-                    com.tom_roush.pdfbox.pdmodel.common.PDRectangle(left, bottom, boxWidth, boxHeight)
-                )
-                page.annotations.add(annotation)
+                com.tom_roush.pdfbox.pdmodel.PDPageContentStream(
+                    document,
+                    page,
+                    com.tom_roush.pdfbox.pdmodel.PDPageContentStream.AppendMode.APPEND,
+                    true,
+                    true
+                ).use { stream ->
+                    stream.drawImage(image, left, bottom, boxWidth, boxHeight)
+                }
             }
             stamps[pageIndex].orEmpty().forEachIndexed { stampIndex, stampName ->
                 val stamp = com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationRubberStamp()
