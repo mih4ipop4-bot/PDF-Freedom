@@ -401,6 +401,9 @@ internal fun normalizeSearchText(value: String): String {
     return decomposed
         .replace(Regex("\\p{Mn}+"), "")
         .lowercase(java.util.Locale.ROOT)
+        .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+        .trim()
+        .replace(Regex("\\s+"), " ")
 }
 
 internal fun matchesSearchQuery(text: String, query: String): Boolean =
