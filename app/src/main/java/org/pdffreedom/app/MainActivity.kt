@@ -598,7 +598,7 @@ private fun PdfDrawingOverlay(
 
 internal fun encodePageSignatures(items: List<PageSignature>): String = items.joinToString("|") { item ->
     val encoded = java.util.Base64.getEncoder().encodeToString(item.text.toByteArray(Charsets.UTF_8))
-    val points = item.points.joinToString(";") { point -> "${point.x.coerceIn(0f, 1f)}:${point.y.coerceIn(0f, 1f)}" }
+    val points = item.points.joinToString(";") { point -> if (point.x == -1f && point.y == -1f) "-1:-1" else "${point.x.coerceIn(0f, 1f)}:${point.y.coerceIn(0f, 1f)}" }
     "${item.left},${item.top},${encoded},${points}"
 }
 internal fun decodePageSignatures(encoded: String): List<PageSignature> = encoded.split("|").mapNotNull { item ->
@@ -612,7 +612,7 @@ internal fun decodePageSignatures(encoded: String): List<PageSignature> = encode
             if (coordinates.size != 2) null else runCatching {
                 val x = coordinates[0].toFloat()
                 val y = coordinates[1].toFloat()
-                if (!x.isFinite() || !y.isFinite()) null else Offset(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
+                if (!x.isFinite() || !y.isFinite()) null else if (x == -1f && y == -1f) Offset(-1f, -1f) else Offset(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
             }.getOrNull()
         }.take(2000)
         if ((text.isBlank() && points.isEmpty()) || text.length > 120) null
@@ -826,9 +826,10 @@ private fun exportAnnotatedPdf(
                     }
                     val signaturePath = android.graphics.Path()
                     signature.points.forEachIndexed { index, point ->
+                        if (point.x == -1f && point.y == -1f) return@forEachIndexed
                         val x = 28f + point.x.coerceIn(0f, 1f) * (rendered.second - 56f)
                         val y = 28f + point.y.coerceIn(0f, 1f) * (rendered.third - 56f)
-                        if (index == 0) signaturePath.moveTo(x, y) else signaturePath.lineTo(x, y)
+                        if (index == 0 || signature.points.getOrNull(index - 1) == Offset(-1f, -1f)) signaturePath.moveTo(x, y) else signaturePath.lineTo(x, y)
                     }
                     signatureCanvas.drawPath(signaturePath, signaturePaint)
                     val output = java.io.ByteArrayOutputStream()
@@ -2749,7 +2750,7 @@ private fun PdfFreedomApp() {
                             .pointerInput(signatureDrawing) {
                                 detectDragGestures(
                                     onDragStart = { start ->
-                                        signatureDrawing = signatureDrawing + Offset(
+                                        signatureDrawing = signatureDrawing + (if (signatureDrawing.isEmpty()) emptyList() else listOf(Offset(-1f, -1f))) + Offset(
                                             (start.x / size.width).coerceIn(0f, 1f),
                                             (start.y / size.height).coerceIn(0f, 1f)
                                         )
@@ -2767,9 +2768,10 @@ private fun PdfFreedomApp() {
                         if (signatureDrawing.isNotEmpty()) {
                             val path = Path()
                             signatureDrawing.forEachIndexed { index, point ->
+                                if (point.x == -1f && point.y == -1f) return@forEachIndexed
                                 val x = point.x * size.width
                                 val y = point.y * size.height
-                                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                if (index == 0 || signatureDrawing.getOrNull(index - 1) == Offset(-1f, -1f)) path.moveTo(x, y) else path.lineTo(x, y)
                             }
                             drawPath(path, Color(0xFF12365F), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
                         }
