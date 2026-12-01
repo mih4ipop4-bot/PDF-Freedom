@@ -1702,28 +1702,143 @@ private fun PdfFreedomApp() {
                     .padding(horizontal = 18.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    if (english) "Your documents, your freedom." else "Documentele tale, libertatea ta.",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = Color(0xFF073A40),
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    if (english) "A private, open-source PDF reader for Android." else "Un cititor PDF privat și open-source pentru Android.",
-                    color = Color(0xFF41696D)
-                )
-                Button(
-                    onClick = { picker.launch(arrayOf("application/pdf")) },
-                    modifier = Modifier.fillMaxWidth().height(58.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF073A40),
-                        contentColor = Color.White
+                if (preview == null) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (english) "My Documents" else "Documentele mele",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Color(0xFF10264A),
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                if (english) "Your PDFs, all in one place" else "Fișierele tale PDF, într-un singur loc",
+                                color = Color(0xFF66758A),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { english = !english },
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            androidx.compose.material3.Icon(Icons.Default.Language, contentDescription = null)
+                            Spacer(Modifier.width(5.dp))
+                            Text(if (english) "EN" else "RO")
+                        }
+                    }
+
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        @Composable
+                        fun QuickAction(label: String, symbol: String, color: Color, enabled: Boolean = true, action: () -> Unit) {
+                            Card(
+                                Modifier.weight(1f).height(104.dp).clickable(enabled = enabled, onClick = action),
+                                shape = RoundedCornerShape(20.dp),
+                                colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.White),
+                                elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 3.dp)
+                            ) {
+                                Column(
+                                    Modifier.fillMaxSize().padding(9.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Box(
+                                        Modifier.size(42.dp).background(color.copy(alpha = 0.13f), RoundedCornerShape(13.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(symbol, color = color, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                                    }
+                                    Spacer(Modifier.height(7.dp))
+                                    Text(label, color = Color(0xFF192A43), fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                        QuickAction(if (english) "Open PDF" else "Deschide", "↗", Color(0xFF1677E8)) {
+                            picker.launch(arrayOf("application/pdf"))
+                        }
+                        QuickAction(if (english) "Merge" else "Îmbină", "▢", Color(0xFFEF766B)) {
+                            mergeOpenPicker.launch(arrayOf("application/pdf"))
+                        }
+                        QuickAction(if (english) "Sign" else "Semnează", "✎", Color(0xFF1677E8), enabled = selectedUri != null) {
+                            signatureDialogVisible = true
+                        }
+                        QuickAction(if (english) "Tools" else "Unelte", "⚒", Color(0xFFEF766B)) {
+                            exportStatus = if (english) "Open a PDF to access editing tools." else "Deschide un PDF pentru a folosi instrumentele de editare."
+                        }
+                    }
+
+                    Text(
+                        if (english) "Recent files" else "Fișiere recente",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color(0xFF17243A),
+                        fontWeight = FontWeight.Bold
                     )
-                ) {
-                    androidx.compose.material3.Icon(Icons.Default.FolderOpen, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (english) "Open PDF" else "Deschide PDF")
+                    val recentUriText = preferences.getString("last_opened_uri", null)
+                    if (recentUriText != null) {
+                        val recentUri = Uri.parse(recentUriText)
+                        Card(
+                            Modifier.fillMaxWidth().clickable {
+                                val lastPage = preferences.getInt("last_opened_page", 0).coerceAtLeast(0)
+                                runCatching { loadPage(recentUri, lastPage) }.onFailure {
+                                    errorMessage = if (english) "Could not reopen this file. Select it again." else "Fișierul nu poate fi redeschis. Selectează-l din nou."
+                                }
+                            },
+                            shape = RoundedCornerShape(18.dp),
+                            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.White),
+                            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(15.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    Modifier.size(44.dp).background(Color(0xFFE7F1FF), RoundedCornerShape(12.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("PDF", color = Color(0xFF1677E8), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(recentUri.lastPathSegment?.substringAfterLast('/') ?: "PDF document", color = Color(0xFF17243A), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Text(if (english) "Tap to continue reading" else "Atinge pentru a continua lectura", color = Color(0xFF758196), style = MaterialTheme.typography.bodySmall)
+                                }
+                                Text("›", color = Color(0xFF6D7C91), fontSize = 25.sp)
+                            }
+                        }
+                    } else {
+                        Text(
+                            if (english) "Your recently opened PDFs will appear here." else "PDF-urile deschise recent vor apărea aici.",
+                            color = Color(0xFF758196)
+                        )
+                    }
+                    Button(
+                        onClick = { picker.launch(arrayOf("application/pdf")) },
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF1677E8))
+                    ) {
+                        androidx.compose.material3.Icon(Icons.Default.FolderOpen, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (english) "Browse files" else "Răsfoiește fișierele")
+                    }
+                } else {
+                    Text(
+                        if (english) "Reading your document" else "Citești documentul",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = Color(0xFF10264A),
+                        fontWeight = FontWeight.Bold
+                    )
+                    Button(
+                        onClick = { fullScreenReader = true },
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF1677E8))
+                    ) {
+                        Text(if (english) "Continue in full screen" else "Continuă pe tot ecranul")
+                    }
                 }
 
                 if (preview != null) {
