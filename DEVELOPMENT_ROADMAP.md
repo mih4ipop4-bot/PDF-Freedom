@@ -74,10 +74,10 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 ## Stare curentă
 
 - **Etapa activă:** Etapele 1 și 3 — editare/organizare PDF și căutare OCR în română.
-- **Status:** În lucru — înlocuirea imaginilor XObject directe este implementată; căutarea fără diacritice și punctuație a fost corectată după ce CI a identificat un test prea strict. Noua rulare CI este în curs.
+- **Status:** În lucru — înlocuirea imaginilor XObject directe este implementată; căutarea fără diacritice și punctuație a fost corectată după ce CI a identificat un test prea strict. Corecția a trecut CI în runul `46598890049` (teste unitare, build APK și upload artifact).
 - **Ultima bază de cod:** commit `ae4bb65ec48edc3dc64c483bfcd6e16557c1f3b7` (normalizare căutare: diacritice și punctuație).
-- **Ultima verificare:** runul `46597367611` a trecut testele unitare și build-ul pentru înlocuirea imaginilor. Runurile `46597540073` și `46597648710` au eșuat la testul `searchMatchesRomanianTextWithOrWithoutDiacritics`: normalizarea elimina diacriticele, dar nu și virgula din expresia de test. Corecția este în commitul `ae4bb65ec48edc3dc64c483bfcd6e16557c1f3b7`; runul `46598890049` verifică această corecție. Nu există testare pe dispozitiv fizic.
-- **Următorul pas:** confirmarea CI pentru corecția căutării; apoi teste PDF end-to-end și extinderea instrumentelor de adnotare.
+- **Ultima verificare:** runul `46597367611` a trecut testele unitare și build-ul pentru înlocuirea imaginilor. După două rulări eșuate din cauza punctuației din expresia de test, corecția din commitul `ae4bb65ec48edc3dc64c483bfcd6e16557c1f3b7` a trecut complet în runul `46598890049` (teste unitare, build APK și upload artifact). Nu există testare pe dispozitiv fizic.
+- **Următorul pas:** teste PDF end-to-end pentru operațiile de pagină și extinderea instrumentelor de adnotare (subliniere/tăiere cu linie).
 
 ## Jurnal de progres
 
@@ -98,4 +98,4 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - Etapa 3: normalizare Unicode NFD a căutării, astfel încât termenii românești fără diacritice să găsească textul cu diacritice și invers, atât în PDF-urile cu text, cât și în rezultatele OCR. Teste unitare pentru ă/â/î/ș/ț și căutări invalide. Commituri: `e125078a3f717ff7595ebe4b481515f298a847e6`, `c341aa6c1400247334d641f480237f2c9330224b`. CI în așteptare.
 - Infrastructură: dezactivată anularea automată a rulărilor CI concurente (`cancel-in-progress: false`), deoarece commiturile succesive de cod și jurnal anulau testarea build-ului anterior. Commit: `522a240b8362e8515cb2e681fd649292055ab02d`.
 
-- Corecție CI: testul de căutare românească a arătat că virgula dintre cuvinte împiedica potrivirea expresiei fără punctuație. Normalizarea elimină acum semnele de punctuație și compactează spațiile, pe lângă diacritice. Commit: `ae4bb65ec48edc3dc64c483bfcd6e16557c1f3b7`. CI run `46598890049` în curs.
+- Corecție CI: testul de căutare românească a arătat că virgula dintre cuvinte împiedica potrivirea expresiei fără punctuație. Normalizarea elimină acum semnele de punctuație și compactează spațiile, pe lângă diacritice. Commit: `ae4bb65ec48edc3dc64c483bfcd6e16557c1f3b7`. CI run `46598890049` a trecut (teste unitare și build APK).
