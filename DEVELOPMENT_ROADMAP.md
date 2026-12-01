@@ -29,8 +29,8 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - [~] Teste unitare pentru împărțirea intervalelor și selecția imaginilor; încă lipsesc teste PDF end-to-end pe documente de probă pentru operațiile de pagină.
 
 ### 2. Adnotări profesionale și semnături desenate
-- [~] Subliniere și tăiere cu linie: adăugate instrumente de trasare a unei linii drepte peste text; sublinierea este albastră, tăierea cu linie este roșie. Se exportă ca trasee vectoriale în PDF; încă nu sunt adnotări PDF semantice de tip Underline/StrikeOut.
-- [ ] Notițe lipicioase și casete text.
+- [~] Subliniere și tăiere cu linie: instrumente de trasare a unei linii drepte peste text; sublinierea este albastră, tăierea cu linie este roșie. Se exportă ca trasee vectoriale în PDF; CI a trecut în runul `46631714179`. Încă nu sunt adnotări PDF semantice de tip Underline/StrikeOut.
+- [~] Notițe lipicioase: editor rapid din meniul fullscreen, text salvat per pagină și exportat ca adnotare PDF de tip Text; CI a trecut în runul `46631714179`. Casetele text libere rămân de implementat.
 - [ ] Ștampile.
 - [ ] Desen cu stylus/deget și instrumente de adnotare coerente.
 - [ ] Semnătură desenată sau tipărită.
@@ -74,10 +74,10 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 ## Stare curentă
 
 - **Etapa activă:** Etapele 1, 2 și 3 — editare/organizare PDF, adnotări și căutare OCR în română.
-- **Status:** În lucru — înlocuirea imaginilor XObject directe este implementată; căutarea fără diacritice și punctuație a fost corectată după ce CI a identificat un test prea strict. Corecția a trecut CI în runul `46598890049` (teste unitare, build APK și upload artifact).
-- **Ultima bază de cod:** commit `d500e8b55fc787ab265f0cba157f3a4c27d3405b` (instrumente de linie dreaptă pentru subliniere/tăiere).
-- **Ultima verificare:** runul `46597367611` a trecut testele unitare și build-ul pentru înlocuirea imaginilor. După două rulări eșuate din cauza punctuației din expresia de test, corecția din commitul `ae4bb65ec48edc3dc64c483bfcd6e16557c1f3b7` a trecut complet în runul `46598890049` (teste unitare, build APK și upload artifact). Nu există testare pe dispozitiv fizic.
-- **Următorul pas:** confirmarea CI pentru noile instrumente de linie; apoi teste PDF end-to-end și adăugarea casetelor text/ștampilelor.
+- **Status:** În lucru — căutarea românească, instrumentele de linie dreaptă și editorul de notițe lipicioase au trecut testele unitare și build-ul APK în runul `46631714179`.
+- **Ultima bază de cod:** commit `8dc829aaa3a6018f2f066396371a96ca1493cc32` (corecție apel overlay și editor notiță lipicioasă).
+- **Ultima verificare:** runul `46631714179` a trecut testele unitare, build-ul `assembleDebug` și upload-ul APK pentru editorul de notițe lipicioase și corecția instrumentelor de linie. Commitul `b4cb13a6b0aae6e98cd5860da2cbe3a6f6d3e8b0` a trecut separat aceiași pași în runul `46631516414`. Nu există testare pe dispozitiv fizic.
+- **Următorul pas:** adăugarea ștampilelor PDF și a casetelor text, apoi teste de integrare pe PDF-uri de probă.
 
 ## Jurnal de progres
 
@@ -101,3 +101,6 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - Corecție CI: testul de căutare românească a arătat că virgula dintre cuvinte împiedica potrivirea expresiei fără punctuație. Normalizarea elimină acum semnele de punctuație și compactează spațiile, pe lângă diacritice. Commit: `ae4bb65ec48edc3dc64c483bfcd6e16557c1f3b7`. CI run `46598890049` a trecut (teste unitare și build APK).
 
 - Etapa 2: adăugate instrumente de subliniere și tăiere cu linie în meniul fullscreen. Utilizatorul trasează o linie dreaptă peste zona de text; liniile sunt salvate împreună cu celelalte desene și exportate vectorial în PDF. Commit: `d500e8b55fc787ab265f0cba157f3a4c27d3405b`. CI run `46599328289` este în așteptare; runul precedent pentru actualizarea roadmap-ului `46599201223` rulează.
+
+- Corecție build: CI a identificat un al doilea apel `PdfDrawingOverlay` din modul standard fără noul parametru `straightLine`. Apelul a fost actualizat; commit `b4cb13a6b0aae6e98cd5860da2cbe3a6f6d3e8b0`, CI run `46631516414` a trecut testele unitare, build-ul APK și upload-ul artifact.
+- Etapa 2: adăugat editorul de notițe lipicioase în meniul fullscreen. Notița este salvată pentru pagina curentă și reutilizează exportul existent ca adnotare PDF de tip Text. Commit `8dc829aaa3a6018f2f066396371a96ca1493cc32`; CI run `46631714179` a trecut testele unitare, build-ul APK și upload-ul artifact.
