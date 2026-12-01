@@ -60,11 +60,11 @@ class AnnotatedPdfExportTest {
 
             assertTrue("Exported PDF should exist and be non-empty", destination.exists() && destination.length() > 0)
 
-            PDDocument.load(source).use { original ->
+            source.inputStream().use { input -> PDDocument.load(input).use { original ->
                 assertTrue("Source PDF must remain unchanged", original.getPage(0).annotations.isEmpty())
-            }
+            } }
 
-            PDDocument.load(destination).use { exported ->
+            destination.inputStream().use { input -> PDDocument.load(input).use { exported ->
                 val page = exported.getPage(0)
                 val subtypes = page.annotations.map { it.subtype }.toSet()
                 assertTrue("Sticky note annotation missing", "Text" in subtypes)
@@ -75,7 +75,7 @@ class AnnotatedPdfExportTest {
                     page.resources.getXObject(name) is PDImageXObject
                 }
                 assertTrue("Expected text-box and both signature images; found $imageCount", imageCount >= 3)
-            }
+            } }
         } finally {
             source.delete()
             destination.delete()
