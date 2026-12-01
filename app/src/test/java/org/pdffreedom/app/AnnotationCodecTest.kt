@@ -7,6 +7,29 @@ import org.junit.Test
 
 class AnnotationCodecTest {
     @Test
+    fun splitPageRangesKeepEveryPageInExactlyOneOrderedPart() {
+        val (first, second) = splitPageRanges(pageCount = 5, pageIndex = 1)
+
+        assertEquals(0..1, first)
+        assertEquals(2..4, second)
+        assertEquals(5, first.count() + second.count())
+        assertEquals(first.last + 1, second.first)
+    }
+
+    @Test
+    fun splitPageRangesSupportSplitAfterFirstAndPenultimatePages() {
+        assertEquals(0..0 to 1..3, splitPageRanges(pageCount = 4, pageIndex = 0))
+        assertEquals(0..2 to 3..3, splitPageRanges(pageCount = 4, pageIndex = 2))
+    }
+
+    @Test
+    fun splitPageRangesRejectSinglePageAndFinalPageSplits() {
+        assertTrue(runCatching { splitPageRanges(pageCount = 1, pageIndex = 0) }.isFailure)
+        assertTrue(runCatching { splitPageRanges(pageCount = 4, pageIndex = 3) }.isFailure)
+        assertTrue(runCatching { splitPageRanges(pageCount = 4, pageIndex = -1) }.isFailure)
+    }
+
+    @Test
     fun documentStorageKeysAreStableAndAvoidCommonHashCollisions() {
         val first = "content://provider/document/Aa"
         val second = "content://provider/document/BB"
