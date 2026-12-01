@@ -76,7 +76,7 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - **Etapa activă:** Etapele 1 și 3 — editare/organizare PDF și căutare OCR în română.
 - **Status:** În lucru — înlocuirea imaginilor XObject directe și căutarea fără sensibilitate la diacritice au fost adăugate; CI pentru modificările recente este în așteptare.
 - **Ultima bază de cod:** commit `c341aa6c1400247334d641f480237f2c9330224b` (teste pentru căutarea fără diacritice românești).
-- **Ultima verificare:** runul `46596923227` a trecut testele unitare și build-ul pentru dimensionarea/poziționarea imaginii; runul pentru înlocuirea imaginii și testele aferente este încă în curs/în coadă. Nu există testare pe dispozitiv fizic.
+- **Ultima verificare:** runul `46596923227` a trecut testele unitare și build-ul pentru dimensionarea/poziționarea imaginii. Pentru commitul de înlocuire imagine `6acc54d75bc254013d8444cd5d8f36a70cacae6a`, pașii CI „Run unit tests” și „Build debug APK” au trecut; testele suplimentare de selecție și căutare românească au fost adăugate ulterior și așteaptă o rulare completă. Nu există testare pe dispozitiv fizic.
 - **Următorul pas:** confirmarea CI pentru înlocuirea imaginilor și normalizarea OCR; apoi teste PDF end-to-end și instrumente de adnotare.
 
 ## Jurnal de progres
