@@ -2902,9 +2902,9 @@ private fun PdfFreedomApp() {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     @Composable
-                    fun ReaderTool(symbol: String, label: String, active: Boolean = false, onClick: () -> Unit) {
+                    fun ReaderTool(modifier: Modifier, symbol: String, label: String, active: Boolean = false, onClick: () -> Unit) {
                         Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                            modifier.clip(RoundedCornerShape(14.dp))
                                 .clickable(onClick = onClick).padding(vertical = 3.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -2913,24 +2913,24 @@ private fun PdfFreedomApp() {
                             Text(label, color = if (active) Color(0xFF1677E8) else Color(0xFF64748B), fontSize = 10.sp, maxLines = 1, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                         }
                     }
-                    ReaderTool("✎", if (english) "Highlight" else "Evidențiază", highlightingEnabled) {
+                    ReaderTool(Modifier.weight(1f), "✎", if (english) "Highlight" else "Evidențiază", highlightingEnabled) {
                         highlightingEnabled = !highlightingEnabled
                         if (highlightingEnabled) drawingEnabled = false
                     }
-                    ReaderTool("／", if (english) "Draw" else "Desen", drawingEnabled) {
+                    ReaderTool(Modifier.weight(1f), "／", if (english) "Draw" else "Desen", drawingEnabled) {
                         drawingEnabled = !drawingEnabled
                         if (drawingEnabled) highlightingEnabled = false
                     }
-                    ReaderTool("T", if (english) "Text" else "Text") {
+                    ReaderTool(Modifier.weight(1f), "T", if (english) "Text" else "Text") {
                         textBoxDraft = ""
                         textBoxDialogVisible = true
                     }
-                    ReaderTool("✍", if (english) "Sign" else "Semnează") {
+                    ReaderTool(Modifier.weight(1f), "✍", if (english) "Sign" else "Semnează") {
                         signatureDraft = ""
                         signatureDrawing = emptyList()
                         signatureDialogVisible = true
                     }
-                    ReaderTool("•••", if (english) "More" else "Mai mult") {
+                    ReaderTool(Modifier.weight(1f), "•••", if (english) "More" else "Mai mult") {
                         fullScreenMenuExpanded = true
                     }
                 }
