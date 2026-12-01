@@ -21,10 +21,10 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - [ ] Editare directă a textului și imaginilor existente, păstrând formatarea cât permite formatul PDF.
 - [ ] Inserare, înlocuire și redimensionare imagini.
 - [~] Rotire pagina curentă: implementată ca export al unei copii PDF în care pagina selectată este rotită cu 90°; CI a trecut, testarea pe dispozitiv și testele funcționale dedicate rămân de făcut.
-- [~] Ștergere și reordonare pagini: adăugate în meniul fullscreen ca exporturi într-o copie nouă; CI dedicat commitului de cod a fost anulat automat, deci funcțiile nu sunt încă validate.
-- [~] Extragere pagina curentă într-un PDF separat: implementată prin crearea unui document nou cu pagina selectată; verificarea CI este în așteptare.
-- [~] Îmbinare PDF-uri: adăugată selecția multiplă a fișierelor și exportul documentului combinat; verificarea CI este în așteptare.
-- [ ] Împărțire PDF.
+- [~] Ștergere și reordonare pagini: adăugate în meniul fullscreen ca exporturi într-o copie nouă; build-ul și testele unitare CI au trecut în run `46595351074` pe un commit ulterior care conținea aceleași modificări; testarea funcțională pe PDF-uri și pe dispozitiv rămâne necesară.
+- [~] Extragere pagina curentă într-un PDF separat: implementată; build-ul și testele unitare CI au trecut în run `46595351074`; testarea funcțională și pe dispozitiv rămâne necesară.
+- [~] Îmbinare PDF-uri: adăugată selecția multiplă și exportul documentului combinat; build-ul și testele unitare CI au trecut în run `46595351074`; verificarea funcțională și pe dispozitiv rămâne necesară.
+- [~] Împărțire PDF: adăugată împărțirea în două fișiere la limita de după pagina curentă; CI în așteptare.
 - [ ] Teste pentru operațiile de pagină și documente de probă.
 
 ### 2. Adnotări profesionale și semnături desenate
@@ -74,9 +74,9 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 - **Etapa activă:** Etapa 1 — Editare PDF și organizarea paginilor.
 - **Status:** În lucru — a început implementarea operațiilor de organizare a paginilor.
-- **Ultima bază de cod:** commit `778f1feff20adebc1d07c4a8d581a89dadf6522f` (îmbinare PDF-uri; include extragerea, ștergerea și reordonarea paginilor).
-- **Ultima verificare:** rulările anterioare au fost anulate deoarece workflow-ul folosea `cancel-in-progress: true`. Configurația a fost corectată în commitul `522a240b8362e8515cb2e681fd649292055ab02d`, astfel încât push-urile succesive să nu mai anuleze verificările active. Rezultatul CI pentru noul cod trebuie confirmat; nu există testare pe dispozitiv fizic.
-- **Următorul pas:** verificarea CI completă pentru extragere/îmbinare; apoi împărțire PDF și teste automate pentru transformările de pagini/documente.
+- **Ultima bază de cod:** commit `0316b4a6b39cbbe5abf17c085de00749b7f5eac2` (împărțirea PDF după pagina curentă; include operațiile de organizare adăugate anterior).
+- **Ultima verificare:** runul CI `46595351074` a trecut cu succes pentru testele unitare, build-ul APK și încărcarea artifactului, pe commitul `c3176a17a250a062cbd51cc566a426e9987f2699` care conținea deja implementările de ștergere/reordonare, extragere și îmbinare. Nu există încă testare pe dispozitiv fizic sau teste funcționale PDF dedicate.
+- **Următorul pas:** teste automate pentru logica de împărțire și operațiile de pagină; apoi editarea conținutului și imaginilor PDF.
 
 ## Jurnal de progres
 
@@ -87,5 +87,6 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - Etapa 1: adăugată comanda „Rotește pagina 90° și salvează copia”. Operația nu modifică PDF-ul original; produce un PDF nou și rotește numai pagina selectată. Commit: `ec7e73ffe1c86b2e8f8c25651b67c2496bc93fbf`. CI a trecut în run `46593435793` (teste unitare și build APK); testarea pe dispozitiv rămâne necesară.
 - Etapa 1: adăugate comenzile de ștergere a paginii curente și mutare cu o poziție mai sus/jos. Fiecare creează o copie PDF și păstrează originalul. Commit: `1e3583fdcac58e5fa4ff8ee8cc49a3333fbc01d7`. Runul CI aferent a fost anulat automat înainte de teste.
 - Etapa 1: adăugată extragerea paginii curente într-un PDF nou, fără modificarea documentului sursă. Commit: `8031087c50084560876ab41f1da52acc9510b1e1`. CI în curs la momentul actualizării.
-- Etapa 1: adăugată îmbinarea a două sau mai multe PDF-uri selectate prin selectorul de documente Android; rezultatul este salvat ca fișier nou. Commit: `778f1feff20adebc1d07c4a8d581a89dadf6522f`. CI în așteptare.
+- Etapa 1: adăugată îmbinarea a două sau mai multe PDF-uri selectate prin selectorul de documente Android; rezultatul este salvat ca fișier nou. Commit: `778f1feff20adebc1d07c4a8d581a89dadf6522f`. CI ulterior a trecut în run `46595351074` (teste unitare, build APK, upload artifact).
+- Etapa 1: adăugată împărțirea PDF-ului în două documente: paginile de la început până la pagina curentă și paginile rămase; sunt cerute două locații de salvare, originalul rămâne nemodificat. Commit: `0316b4a6b39cbbe5abf17c085de00749b7f5eac2`. CI în așteptare.
 - Infrastructură: dezactivată anularea automată a rulărilor CI concurente (`cancel-in-progress: false`), deoarece commiturile succesive de cod și jurnal anulau testarea build-ului anterior. Commit: `522a240b8362e8515cb2e681fd649292055ab02d`.
