@@ -545,6 +545,86 @@ internal fun decodeStrokes(encoded: String): List<DrawingStroke> {
 }
 
 @Composable
+private fun PdfAnnotationPreview(
+    textBoxes: List<PageTextBox>,
+    stamps: List<String>,
+    stickyNote: String
+) {
+    if (textBoxes.isEmpty() && stamps.isEmpty() && stickyNote.isBlank()) return
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        textBoxes.forEach { textBox ->
+            Box(
+                Modifier
+                    .offset(
+                        x = maxWidth * textBox.left.coerceIn(0f, 1f),
+                        y = maxHeight * textBox.top.coerceIn(0f, 1f)
+                    )
+                    .fillMaxWidth(0.7f)
+                    .background(Color.White.copy(alpha = 0.88f), RoundedCornerShape(4.dp))
+                    .border(1.dp, Color(0xFF64748B), RoundedCornerShape(4.dp))
+                    .padding(6.dp)
+            ) {
+                Text(
+                    textBox.text,
+                    color = Color(0xFF172033),
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 12
+                )
+            }
+        }
+        stamps.forEachIndexed { index, stamp ->
+            val stampLabel = when (stamp) {
+                "Approved" -> "APROBAT"
+                "Draft" -> "CIORNĂ"
+                "Confidential" -> "CONFIDENȚIAL"
+                else -> stamp.uppercase()
+            }
+            val stampColor = when (stamp) {
+                "Approved" -> Color(0xFF16845B)
+                "Draft" -> Color(0xFFB7791F)
+                "Confidential" -> Color(0xFFB42335)
+                else -> Color(0xFF315B8A)
+            }
+            Text(
+                stampLabel,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .offset(x = (24 + index * 8).dp, y = (-(24 + index * 8)).dp)
+                    .border(2.dp, stampColor, RoundedCornerShape(5.dp))
+                    .background(Color.White.copy(alpha = 0.82f), RoundedCornerShape(5.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                color = stampColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        if (stickyNote.isNotBlank()) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+                    .widthIn(max = maxWidth * 0.55f)
+                    .background(Color(0xFFFFF3A6).copy(alpha = 0.96f), RoundedCornerShape(8.dp))
+                    .border(1.dp, Color(0xFFD8B84A), RoundedCornerShape(8.dp))
+                    .padding(8.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Text("📝", fontSize = 14.sp)
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    stickyNote,
+                    color = Color(0xFF493B16),
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
+                    maxLines = 5
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun PdfSignaturePreview(signatures: List<PageSignature>) {
     if (signatures.isEmpty()) return
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -1761,7 +1841,7 @@ private fun PdfFreedomApp() {
                                     }
                                 )
                             }
-                            PdfSignaturePreview(pageSignatures)
+                            PdfAnnotationPreview(pageTextBoxes, pageStamps, pageNote)\n                    PdfSignaturePreview(pageSignatures)
                         }
                     }
                     OutlinedButton(
