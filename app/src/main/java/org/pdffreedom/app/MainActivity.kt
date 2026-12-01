@@ -1344,42 +1344,57 @@ private fun PdfFreedomApp() {
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             Column(
-                Modifier.fillMaxSize().background(Color(0xFF111017)).padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                Modifier.fillMaxSize()
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF087F91), Color(0xFF42D5D5), Color(0xFFB7F4EE), Color(0xFF087C9C))
+                        )
+                    )
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Floating glass-style document header.
                 Row(
                     Modifier.fillMaxWidth()
-                        .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(30.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(30.dp))
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(30.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.58f), RoundedCornerShape(30.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column {
+                    androidx.compose.material3.Icon(
+                        Icons.Default.Description,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(30.dp)
+                    )
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            if (english) "PDF FREEDOM · READER" else "PDF FREEDOM · CITITOR",
-                            color = Color.White.copy(alpha = 0.72f),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold
+                            selectedUri?.lastPathSegment?.substringAfterLast('/') ?: "PDF Freedom",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
                         Text(
-                            if (english) "Page ${currentPage + 1} of $pageCount" else "Pagina ${currentPage + 1} din $pageCount",
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold
+                            if (english) "Page ${currentPage + 1} / $pageCount" else "Pagina ${currentPage + 1} / $pageCount",
+                            color = Color.White.copy(alpha = 0.88f),
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
                     OutlinedButton(
                         onClick = { fullScreenReader = false },
-                        shape = RoundedCornerShape(24.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
+                        shape = RoundedCornerShape(22.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.7f))
                     ) {
-                        Text(if (english) "Done" else "Gata", color = Color.White)
+                        Text(if (english) "Close" else "Închide", color = Color.White)
                     }
                 }
 
                 Box(
                     Modifier.weight(1f).fillMaxWidth()
-                        .background(Color(0xFF191720), RoundedCornerShape(24.dp))
+                        .background(Color(0xFF063E58).copy(alpha = 0.22f), RoundedCornerShape(22.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
+                        .padding(5.dp)
                         .clipToBounds()
                         .pointerInput(currentPage, pageCount, loading, zoom, drawingEnabled, highlightingEnabled) {
                             if (zoom <= 1.01f && !drawingEnabled && !highlightingEnabled) {
@@ -1391,14 +1406,10 @@ private fun PdfFreedomApp() {
                                         change.consume()
                                     },
                                     onDragEnd = {
-                                        // A shorter, bounded threshold makes page turns reliable
-                                        // on both compact phones and large tablets.
-                                        val threshold = maxOf(48.dp.toPx(), size.width * 0.10f)
+                                        val threshold = maxOf(36.dp.toPx(), size.width * 0.075f)
                                         if (kotlin.math.abs(dragDistance) >= threshold && !loading) {
                                             val nextPage = if (dragDistance < 0f) currentPage + 1 else currentPage - 1
-                                            if (nextPage in 0 until pageCount) {
-                                                selectedUri?.let { loadPage(it, nextPage) }
-                                            }
+                                            if (nextPage in 0 until pageCount) selectedUri?.let { loadPage(it, nextPage) }
                                         }
                                         dragDistance = 0f
                                     },
@@ -1454,31 +1465,103 @@ private fun PdfFreedomApp() {
                     }
                 }
 
+                // Editing actions stay reachable without leaving the page.
                 Row(
                     Modifier.fillMaxWidth()
-                        .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(32.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(32.dp))
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .background(Color.White.copy(alpha = 0.24f), RoundedCornerShape(28.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.62f), RoundedCornerShape(28.dp))
+                        .padding(horizontal = 5.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            drawingEnabled = !drawingEnabled
+                            if (drawingEnabled) highlightingEnabled = false
+                        }
+                    ) {
+                        Text(if (drawingEnabled) (if (english) "Drawing ON" else "Desen ON") else (if (english) "Draw" else "Desen"), color = Color(0xFF064B60), fontWeight = FontWeight.SemiBold)
+                    }
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            highlightingEnabled = !highlightingEnabled
+                            if (highlightingEnabled) drawingEnabled = false
+                        }
+                    ) {
+                        Text(if (highlightingEnabled) (if (english) "Mark ON" else "Marcaj ON") else (if (english) "Highlight" else "Evidențiază"), color = Color(0xFF064B60), fontWeight = FontWeight.SemiBold)
+                    }
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            if (drawingEnabled || pageStrokes.isNotEmpty()) {
+                                pageStrokes = pageStrokes.dropLast(1)
+                                selectedUri?.let { uri ->
+                                    preferences.edit().putString(
+                                        "draw_${documentStorageKey(uri.toString())}_${currentPage}",
+                                        encodeStrokes(pageStrokes)
+                                    ).apply()
+                                }
+                            } else if (pageHighlights.isNotEmpty()) {
+                                pageHighlights = pageHighlights.dropLast(1)
+                                selectedUri?.let { uri ->
+                                    preferences.edit().putString(
+                                        "highlight_${documentStorageKey(uri.toString())}_${currentPage}",
+                                        encodeHighlights(pageHighlights)
+                                    ).apply()
+                                }
+                            }
+                        }
+                    ) { Text(if (english) "Undo" else "Anulează", color = Color(0xFF064B60), fontWeight = FontWeight.SemiBold) }
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            val name = selectedUri?.lastPathSegment?.substringAfterLast('/') ?: "PDF"
+                            exportPicker.launch(if (name.endsWith(".pdf", true)) "annotated_$name" else "annotated.pdf")
+                        }
+                    ) { Text(if (english) "Export" else "Exportă", color = Color(0xFF064B60), fontWeight = FontWeight.SemiBold) }
+                }
+
+                Row(
+                    Modifier.align(Alignment.CenterHorizontally)
+                        .background(Color.White.copy(alpha = 0.27f), RoundedCornerShape(32.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.62f), RoundedCornerShape(32.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    androidx.compose.material3.FilledTonalIconButton(
+                        onClick = { zoom = (zoom - 0.25f).coerceAtLeast(1f) },
+                        enabled = zoom > 1f
+                    ) { Text("−", color = Color(0xFF064B60)) }
+                    Text("${(zoom * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.Bold)
+                    androidx.compose.material3.FilledTonalIconButton(
+                        onClick = { zoom = (zoom + 0.25f).coerceAtMost(5f) },
+                        enabled = zoom < 5f
+                    ) { Text("+", color = Color(0xFF064B60)) }
+                    androidx.compose.material3.TextButton(onClick = { zoom = 1f }) {
+                        Text(if (english) "Fit" else "Potrivește", color = Color.White)
+                    }
+                }
+
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedButton(
                         onClick = { selectedUri?.let { if (currentPage > 0) loadPage(it, currentPage - 1) } },
                         enabled = currentPage > 0 && !loading,
-                        shape = RoundedCornerShape(24.dp)
-                    ) { Text(if (english) "Previous" else "Înapoi", color = Color.White) }
-                    Text("${(zoom * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.Medium)
-                    OutlinedButton(
-                        onClick = { zoom = 1f },
-                        shape = RoundedCornerShape(24.dp)
-                    ) { Text(if (english) "Fit page" else "Încadrează", color = Color.White) }
+                        shape = RoundedCornerShape(22.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.65f))
+                    ) { Text(if (english) "‹ Previous" else "‹ Înapoi", color = Color.White) }
+                    Text("${currentPage + 1} / $pageCount", color = Color.White, fontWeight = FontWeight.SemiBold)
                     OutlinedButton(
                         onClick = { selectedUri?.let { if (currentPage < pageCount - 1) loadPage(it, currentPage + 1) } },
                         enabled = currentPage < pageCount - 1 && !loading,
-                        shape = RoundedCornerShape(24.dp)
-                    ) { Text(if (english) "Next" else "Înainte", color = Color.White) }
+                        shape = RoundedCornerShape(22.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.65f))
+                    ) { Text(if (english) "Next ›" else "Înainte ›", color = Color.White) }
                 }
             }
         }
     }
+
 }
