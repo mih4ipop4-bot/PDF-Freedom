@@ -37,8 +37,8 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - [ ] Salvare și export corect al adnotărilor.
 
 ### 3. OCR în limba română
-- [ ] OCR pentru documente scanate și fotografii.
-- [ ] Suport verificat pentru limba română și diacritice.
+- [~] OCR pentru documente scanate și fotografii: căutarea OCR ML Kit Latin exista deja; potrivirea căutării a fost extinsă să ignore diacriticele românești.
+- [~] Suport pentru limba română și diacritice: normalizare Unicode NFD pentru ă/â/î/ș/ț atât în textul PDF, cât și în rezultatele OCR; teste unitare adăugate. Mai trebuie testat cu scanări românești reale.
 - [ ] Text OCR căutabil/selectabil sau exportabil.
 - [ ] Teste pe documente românești reale, inclusiv diacritice.
 
@@ -73,11 +73,11 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 
 ## Stare curentă
 
-- **Etapa activă:** Etapa 1 — Editare PDF și organizarea paginilor.
-- **Status:** În lucru — funcțiile de organizare și instrumentele de imagini sunt implementate parțial; verificarea CI este necesară după ultimele modificări.
-- **Ultima bază de cod:** commit `7669d594b7d23f4236b5ce301285bb15f4b9bce7` (teste pentru selectarea imaginii înlocuite).
-- **Ultima verificare:** runul `46596789485` a trecut testele unitare și build-ul APK pentru versiunea cu inserare imagine, control de dimensiune și poziționare; înlocuirea imaginii și testele noi sunt încă în verificare CI. Testarea pe dispozitiv fizic nu a fost făcută.
-- **Următorul pas:** verificarea CI pentru înlocuirea imaginii; apoi teste de integrare PDF și instrumente pentru adnotări profesionale.
+- **Etapa activă:** Etapele 1 și 3 — editare/organizare PDF și căutare OCR în română.
+- **Status:** În lucru — înlocuirea imaginilor XObject directe și căutarea fără sensibilitate la diacritice au fost adăugate; CI pentru modificările recente este în așteptare.
+- **Ultima bază de cod:** commit `c341aa6c1400247334d641f480237f2c9330224b` (teste pentru căutarea fără diacritice românești).
+- **Ultima verificare:** runul `46596923227` a trecut testele unitare și build-ul pentru dimensionarea/poziționarea imaginii; runul pentru înlocuirea imaginii și testele aferente este încă în curs/în coadă. Nu există testare pe dispozitiv fizic.
+- **Următorul pas:** confirmarea CI pentru înlocuirea imaginilor și normalizarea OCR; apoi teste PDF end-to-end și instrumente de adnotare.
 
 ## Jurnal de progres
 
@@ -95,4 +95,5 @@ Acest fișier este registrul principal al etapelor. La fiecare sesiune de lucru:
 - Etapa 1: adăugate setarea dimensiunii (10–80%) și repoziționarea orizontală/verticală a imaginii, cu teste unitare pentru proporții și limite de poziționare. Commituri: `fa50be751e9232b1b418bc4ac35a84e9ccb95a97`, `5d263b8593a07764cf142bc993b4a9029ea58c5e`, `ee10b4bf0b0189faa54a1ef52ffe5eb2a440e11e`, `acde0021447c8f6baa0a9064c0a4456af9af1a0f`, `9fe4924a57e73795681eb80b5ba22d5eebeba41b`. Runul `46596789485` a trecut build-ul/testele pentru această versiune.
 - Etapa 1: adăugată înlocuirea unei imagini încorporate direct în resursele paginii, cu alegerea imaginii-țintă și salvare într-o copie nouă. Commit: `6acc54d75bc254013d8444cd5d8f36a70cacae6a`.
 - Teste: adăugate verificări pentru indexul imaginii de înlocuit și limitele de selecție. Commit: `7669d594b7d23f4236b5ce301285bb15f4b9bce7`. CI în așteptare.
+- Etapa 3: normalizare Unicode NFD a căutării, astfel încât termenii românești fără diacritice să găsească textul cu diacritice și invers, atât în PDF-urile cu text, cât și în rezultatele OCR. Teste unitare pentru ă/â/î/ș/ț și căutări invalide. Commituri: `e125078a3f717ff7595ebe4b481515f298a847e6`, `c341aa6c1400247334d641f480237f2c9330224b`. CI în așteptare.
 - Infrastructură: dezactivată anularea automată a rulărilor CI concurente (`cancel-in-progress: false`), deoarece commiturile succesive de cod și jurnal anulau testarea build-ului anterior. Commit: `522a240b8362e8515cb2e681fd649292055ab02d`.
